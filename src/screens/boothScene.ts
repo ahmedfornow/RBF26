@@ -52,7 +52,8 @@ function paint(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
 function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
   const el = document.createElement('canvas');
   el.width = w; el.height = h;
-  const c = el.getContext('2d')!;
+  // Kept in ordinary memory: a canvas held by the graphics chip can come back empty (black) when many are in use.
+  const c = el.getContext('2d', { willReadFrequently: true })!;
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl';
   draw(c);
   const t = new THREE.CanvasTexture(el);
@@ -120,6 +121,7 @@ export class BoothScene {
     el.addEventListener('pointerdown', this.press);
     el.addEventListener('pointerup', this.release);
     el.addEventListener('pointercancel', this.cancel);
+    el.addEventListener('webglcontextrestored', this.ask); // phones drop the 3D picture while another app is open
     this.watcher = new ResizeObserver(this.resize);
     this.watcher.observe(host);
     this.resize();
