@@ -1,0 +1,7 @@
+node_modules
+dist
+# Book data and accounts live in the database, never in this public repository.
+demo
+*.xlsx
+*سري*
+.env.local
