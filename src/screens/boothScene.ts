@@ -293,7 +293,7 @@ export class BoothScene {
     const at = vec(v.at);
     // A phone cannot show a whole shelf at a readable size: it opens at column 01 and slides along from there.
     const close = tall && v.along;
-    const d = (close ? high : Math.max(high, wide)) + (view === 'all' ? 1.2 : 0.35);
+    const d = (close ? high : Math.max(high, wide)) + (view === 'all' ? (tall ? 1.2 : 3.4) : 0.35);
     if (close) at.addScaledVector(vec(v.along!), -Math.max(0, v.w / 2 - d * tan * this.camera.aspect * 0.9));
     this.fly(at.clone().addScaledVector(vec(v.from).normalize(), d), at, now ? 0 : 700);
     this.mark(null);
