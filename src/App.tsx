@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { connect, say, type Api } from './data/api';
 import { stamp } from './lib/day';
 import { BookScreen, SearchScreen, place, type SearchState } from './screens/Books';
@@ -8,7 +8,7 @@ import { Logo } from './screens/Logo';
 import { PasswordScreen } from './screens/Password';
 import { AssignScreen, TodayScreen, loadDay, pending, type Day } from './screens/Tasks';
 import { UpdateScreen } from './screens/Update';
-import type { Book, Profile } from './types';
+import { shown, type Book, type Profile } from './types';
 
 const loadBooth = () => Promise.all([import('./screens/Booth3D'), import('./screens/WhereLive')]);
 const Booth3D = lazy(() => import('./screens/Booth3D'));
@@ -147,11 +147,13 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
   const unread = day && !sup ? pending(day, me).length : 0;
   const go = (t: Tab) => { place.scroll = 0; if (t === 'booth') setBoothUsed(true); setTab(t); if (bookNo) location.hash = '#/'; scrollTo(0, 0); };
   const show3d = (no: number) => { setFocus({ no }); go('booth'); };
-  const tabs: [Tab, string][] = sup ? [['search', 'البحث'], ['booth', '3D Booth'], ['today', 'الملاحظات'], ['update', 'التحديث']] : [['search', 'البحث'], ['booth', '3D Booth'], ['today', 'اليوم']];
+  const tabs: [Tab, string][] = sup ? [['search', 'البحث'], ['booth', '3D Booth'], ['today', 'الملاحظات'], ['update', 'الإدارة']] : [['search', 'البحث'], ['booth', '3D Booth'], ['today', 'اليوم']];
   const last = newest(books);
+  // Hidden books are out of search, suggestions and the 3D booth for everyone; supervisors reach them in «الإدارة».
+  const onSite = useMemo(() => books.filter(shown), [books]);
 
   return (
-    <div className={tab === 'booth' && !bookNo ? 'app full' : 'app'}>
+    <div className={tab === 'booth' && !bookNo ? 'app full' : tab === 'update' && !bookNo ? 'app wider' : 'app'}>
       <header className="bar">
         <span className="brand"><Logo /><b dir="ltr">A60</b></span>
         <button onClick={() => setProfile(true)}>{me.display_name}</button>
@@ -159,12 +161,12 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
       </header>
       {!online && <p className="offline" role="status">بدون إنترنت. البحث شغال على آخر بيانات محفوظة.</p>}
       <main>
-        {loaded && bookNo && <Guard key={`g${bookNo}`} fallback={<Broken />}><BookScreen key={bookNo} no={Number(bookNo)} books={books} me={me} api={api} onBook={onBook} flash={flash} show3d={show3d} /></Guard>}
-        {loaded && boothUsed && <div hidden={tab !== 'booth' || !!bookNo}><Guard fallback={<Broken />}><Suspense fallback={<p className="loading">نبني الجناح…</p>}><Booth3D books={books} focus={focus} active={tab === 'booth' && !bookNo} /></Suspense></Guard></div>}
+        {loaded && bookNo && <Guard key={`g${bookNo}`} fallback={<Broken />}><BookScreen key={bookNo} no={Number(bookNo)} books={onSite} me={me} api={api} onBook={onBook} flash={flash} show3d={show3d} /></Guard>}
+        {loaded && boothUsed && <div hidden={tab !== 'booth' || !!bookNo}><Guard fallback={<Broken />}><Suspense fallback={<p className="loading">نبني الجناح…</p>}><Booth3D books={onSite} focus={focus} active={tab === 'booth' && !bookNo} /></Suspense></Guard></div>}
         <div hidden={!!bookNo || tab === 'booth'}>
         {!loaded ? <p className="loading">نجهّز الكتب…</p>
           : tab === 'booth' ? null
-          : tab === 'search' ? <SearchScreen books={books} me={me} updated={last ? stamp(last) : ''} state={find} setState={setFind} />
+          : tab === 'search' ? <SearchScreen books={onSite} me={me} updated={last ? stamp(last) : ''} state={find} setState={setFind} />
           : tab === 'update' ? <UpdateScreen api={api} books={books} refresh={refresh} onBook={onBook} flash={flash} />
           : sup ? <AssignScreen api={api} day={day} reload={reloadDay} flash={flash} />
           : <TodayScreen api={api} me={me} day={day} reload={reloadDay} flash={flash} />}

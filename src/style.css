@@ -194,5 +194,17 @@ details { margin-top: 8px; } summary { min-height: 36px; cursor: pointer; font-w
 .diff { display: block; font-size: .95rem; } .diff del { color: var(--soft); } .diff ins { text-decoration: none; font-weight: 600; }
 .log li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); } .log span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .log small { display: block; }
 
+/* supervisors' list of all books */
+.app.wider { max-width: 1040px; } .parts { margin: 12px 0 18px; } .chip b { margin-inline-start: 4px; font-variant-numeric: tabular-nums; }
+.manage li { display: grid; grid-template-columns: 52px 1fr; gap: 8px 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.manage .cover { width: 52px; height: 76px; } .manage li.off .cover, .manage li.off .m-name { opacity: .55; }
+.m-name { min-width: 0; display: grid; align-content: start; } .m-name strong { line-height: 1.4; overflow-wrap: anywhere; } .m-name .tagline { margin: 0 0 2px; } .m-name bdi { color: var(--soft); font-size: .9rem; }
+.m-gaps { color: var(--wood); font-size: .9rem; }
+.m-edit { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: end; } .m-edit .secondary { grid-column: 1 / -1; min-height: 44px; }
+.quick { gap: 2px; font-weight: 400; } .quick span { font-size: .85rem; color: var(--soft); white-space: nowrap; } .quick input { min-height: 46px; padding: 6px 10px; text-align: center; font-weight: 600; }
+.quick.bad input { border-color: var(--red); } .quick.bad span { color: var(--red); } .quick.done input { border-color: var(--teal); background: var(--teal-pale); } .quick.done span { color: var(--teal-dark); } .quick.busy input { opacity: .5; }
+.m-state { min-height: 46px; border-radius: 10px; font-weight: 600; background: var(--teal-pale); color: var(--teal-dark); } .m-state.no-stock { background: var(--red-pale); color: var(--red); }
+.only { background: var(--card); border: 1.5px solid var(--teal); border-radius: 12px; padding: 12px 16px; margin: 14px 0; }
+@media (min-width: 820px) { .manage li { grid-template-columns: 52px 1fr 480px; align-items: center; } .m-edit { grid-column: auto; grid-template-columns: 100px 100px 100px 1fr; } .m-edit .secondary { grid-column: auto; } }
 @media (min-width: 560px) { .steps { grid-template-columns: 1fr 1fr; } }
 @media (prefers-reduced-motion: reduce) { .pin .halo, .book, .tome-in { animation: none; } }

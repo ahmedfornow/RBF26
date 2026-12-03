@@ -1,17 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { Shown, say, type Api } from '../data/api';
-import { COLUMNS } from '../lib/excel';
+import { COLUMNS, PACKING } from '../lib/excel';
 import { parseSlot } from '../lib/slot';
-import { GENRES, type Book, type Patch } from '../types';
+import { GENRES, hasPacking, shown, type Book, type Patch } from '../types';
 
-const FIELDS = COLUMNS.filter((c) => c.key !== 'no' && c.key !== 'available' && c.key !== 'tk');
 
 /** Edits one book, or adds one when `book` is null. Unlike the Excel file, emptying a field here does clear it. */
 export function Editor({ api, book, books, onClose, onSaved }: {
   api: Api; book: Book | null; books: Book[]; onClose: () => void; onSaved: (b: Book) => void;
 }) {
   const [form, setForm] = useState<Record<string, string>>(() => Object.fromEntries(COLUMNS.map((c) => [c.key, String(book?.[c.key] ?? '')])));
+  const extended = hasPacking(books);
+  const FIELDS = COLUMNS.filter((c) => !['no', 'available', 'listed'].includes(c.key) && (extended || !PACKING.has(c.key)));
   const [available, setAvailable] = useState(book?.available ?? true);
+  const [listed, setListed] = useState(book ? shown(book) : true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k: string, v: string) => setForm({ ...form, [k]: v });
@@ -20,7 +22,7 @@ export function Editor({ api, book, books, onClose, onSaved }: {
   const taken = code && books.find((b) => b.slot === code && b.no !== book?.no);
 
   function build(): { no: number; patch: Patch } {
-    const patch: Record<string, unknown> = { available };
+    const patch: Record<string, unknown> = { available, ...(extended ? { listed } : {}) };
     const digits = (v: string) => v.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace('٫', '.');
     for (const c of FIELDS) {
       const v = form[c.key].trim();
@@ -60,12 +62,16 @@ export function Editor({ api, book, books, onClose, onSaved }: {
         <button type="button" aria-pressed={available} onClick={() => setAvailable(true)}>متوفر</button>
         <button type="button" aria-pressed={!available} onClick={() => setAvailable(false)}>نفد</button>
       </fieldset>
+      {extended && <fieldset className="switch"><legend>الظهور للباعة</legend>
+        <button type="button" aria-pressed={listed} onClick={() => setListed(true)}>ظاهر</button>
+        <button type="button" aria-pressed={!listed} onClick={() => setListed(false)}>مخفي</button>
+      </fieldset>}
       {FIELDS.map((c) => (
         <label key={c.key}>{c.label}{c.key === 'qty' && <small> اختياري؛ الصفر يعني نفد</small>}
           {c.key === 'description' ? <textarea rows={6} value={form[c.key]} onChange={(e) => set(c.key, e.target.value)} />
             : c.key === 'genre' ? <select value={form.genre} onChange={(e) => set('genre', e.target.value)}><option value="">بدون تصنيف</option>{GENRES.map((g) => <option key={g}>{g}</option>)}</select>
             : <input value={form[c.key]} onChange={(e) => set(c.key, e.target.value)} inputMode={c.type === 'int' ? 'numeric' : c.type === 'num' ? 'decimal' : undefined}
-                dir={['slot', 'cover_url', 'isbn'].includes(c.key) ? 'ltr' : undefined} />}
+                dir={['slot', 'cover_url', 'isbn', 'tk', 'carton', 'parcel'].includes(c.key) ? 'ltr' : undefined} />}
           {c.key === 'slot' && taken && <span className="warn">هذه الخانة فيها الآن: {taken.title}</span>}
         </label>
       ))}

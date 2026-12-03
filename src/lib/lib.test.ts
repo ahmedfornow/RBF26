@@ -1,9 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { Book } from '../types';
 import { BOOK, place, type V3 } from './booth3d';
 import { today } from './day';
-import { reviewSheet } from './excel';
+import { matchFile, reviewSheet } from './excel';
 import { buildIndex, search, similar } from './search';
 import { describeSlot, neighbourCodes, parseSlot } from './slot';
 
@@ -104,6 +104,8 @@ describe('Excel review', () => {
 });
 
 // The real template is not in the repository; check it where it exists.
+const PACKING_LIST = readdirSync('..', { withFileTypes: true }).some((d) => d.name === 'RBF26')
+  ? readdirSync('../RBF26').find((f) => f.endsWith('.xlsx') && !f.startsWith('~') && f.normalize('NFC').includes('كشف_تعبئة')) : undefined;
 const TEMPLATE = '../RBF26/قالب_تحديث_الكتب.xlsx';
 test.skipIf(!existsSync(TEMPLATE))('the real template loads: 648 books, no problems, every slot valid', async () => {
   const { default: read } = await import('read-excel-file/node');
@@ -115,4 +117,17 @@ test.skipIf(!existsSync(TEMPLATE))('the real template loads: 648 books, no probl
   expect(reviewSheet(data, loaded).changes).toEqual([]);
   expect(new Set(loaded.map((b) => b.slot)).size).toBe(648);
   expect(search(buildIndex(loaded), 'الجرباء')[0].no).toBe(614);
+});
+
+test.skipIf(!PACKING_LIST || !existsSync(TEMPLATE))('the real packing list loads as it was sent', async () => {
+  const { default: read } = await import('read-excel-file/node');
+  const base = reviewSheet((await read(readFileSync(TEMPLATE))).find((s) => s.sheet === 'الكتب')!.data, [])
+    .changes.map((c) => ({ ...book(c.no, c.title), ...c.patch, listed: true }) as Book);
+  const r = reviewSheet((await read(readFileSync(`../RBF26/${PACKING_LIST}`)))[0].data, base);
+  expect([r.packing, r.problems, r.rows, r.absent.length]).toEqual([true, [], 637, 11]);
+  expect(r.changes.reduce((n, c) => n + (c.patch.qty ?? 0), 0)).toBe(4002);
+  expect(r.changes.filter((c) => c.patch.available === false)).toHaveLength(22);
+  expect(r.changes.find((c) => c.no === 614)!.patch).toEqual({ qty: 20, carton: '27', warehouse_qty: 68, parcel: '102_103' });
+  expect(r.changes.filter((c) => 'price' in c.patch || 'slot' in c.patch || 'description' in c.patch)).toEqual([]);
+  expect(matchFile(r).every((c) => c.patch.listed === false)).toBe(true);
 });

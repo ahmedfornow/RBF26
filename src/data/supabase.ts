@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Book, ImportLog, Mark, Profile, Task } from '../types';
 import { Shown, type Api } from './api';
 
-const BOOK = 'no,title,author,genre,kind,price,available,qty,slot,description,cover_url,isbn,pages,year,publisher,tk,updated_at';
+const BOOK = '*'; // whatever the database has, so the page works before and after it is extended
 const PROFILE = 'id,username,role,display_name,favorite_genre,welcomed_at';
 const CACHE_KEY = 'rbf-me';
 

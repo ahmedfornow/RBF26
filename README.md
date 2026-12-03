@@ -8,6 +8,8 @@ Temporary Arabic (RTL) phone page for the Riyadh Book Fair 2026. Sellers look up
 
 Rules worth keeping:
 - The book key is the title number (`no`). `tk` is looked up, never computed.
+- `supabase/1_schema.sql`, then `supabase/2_packing_list.sql`. The page also works while only the first has run.
+- The booth packing list is read as Tashkeel sends it; titles missing from it can be hidden (`listed = false`), never deleted.
 - An empty Excel cell never erases a value. Quantity 0 means sold out.
 - Book data, account files and spreadsheets never go into this repository: it is public.
 - Access is decided by the policies in `supabase/1_schema.sql`, not by what the page hides.

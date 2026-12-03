@@ -26,8 +26,17 @@ export interface Book {
   year: number | null;
   publisher: string | null;
   tk: string | null;
+  /** From the booth packing list. Absent until the database has had `2_packing_list.sql`. */
+  carton?: string | null;
+  warehouse_qty?: number | null;
+  parcel?: string | null;
+  /** False hides a book from sellers without losing anything about it. */
+  listed?: boolean;
   updated_at?: string;
 }
+
+export const shown = (b: Book) => b.listed !== false;
+export const hasPacking = (books: Book[]) => books.length === 0 || books[0].listed !== undefined;
 
 export type Patch = Partial<Omit<Book, 'no' | 'updated_at'>>;
 export interface Change { no: number; patch: Patch }

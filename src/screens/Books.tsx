@@ -248,7 +248,7 @@ export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
           {book.description.length > LONG && <button className="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'عرض أقل' : 'اقرأ الباقي'}</button>}
         </> : <p className="muted">ما وصلنا وصف لهذا الكتاب بعد.</p>}
         <dl>
-          {([['النوع', book.kind], ['الصفحات', book.pages], ['سنة النشر', book.year], ['الناشر', book.publisher], ['ISBN', book.isbn]] as const)
+          {([['النوع', book.kind], ['الصفحات', book.pages], ['سنة النشر', book.year], ['الناشر', book.publisher], ['ISBN', book.isbn], ['الكرتون', book.carton === '0' ? null : book.carton ?? null]] as const)
             .filter(([, v]) => v !== null && v !== '').map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
       </section>

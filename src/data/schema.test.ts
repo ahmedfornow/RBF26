@@ -33,6 +33,8 @@ beforeAll(async () => {
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant all on functions to anon, authenticated;`);
   await db.exec(readFileSync('supabase/1_schema.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/2_packing_list.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/2_packing_list.sql', 'utf8')); // running it twice is harmless
   await db.exec(`
     insert into auth.users (id) values ('${SUP}'), ('${BR1}'), ('${BR2}'), ('${STRANGER}');
     insert into profiles (id, username, role) values
@@ -51,6 +53,15 @@ test('upload adds and updates books, and undo keeps later corrections', async ()
   expect(await as(SUP, `select no, price::float, available from books order by no`)).toEqual([
     { no: 1, price: 30, available: true }, { no: 2, price: 33, available: true }]);
   await expect(as(SUP, `select undo_import($1)`, [second])).rejects.toThrow('already undone');
+});
+
+test('packing-list details and hiding go through an upload and come back with undo', async () => {
+  const [{ id }] = await as<{ id: number }>(SUP, `select apply_import('p.xlsx', $1) as id`, [JSON.stringify([
+    { no: 1, patch: { carton: '1_2', warehouse_qty: 68, parcel: '102_103' } }, { no: 2, patch: { listed: false } }])]);
+  expect(await as(BR1, `select no, carton, warehouse_qty, parcel, listed from books order by no`)).toEqual([
+    { no: 1, carton: '1_2', warehouse_qty: 68, parcel: '102_103', listed: true }, { no: 2, carton: null, warehouse_qty: null, parcel: null, listed: false }]);
+  await as(SUP, `select undo_import($1)`, [id]);
+  expect(await as(SUP, `select count(*)::int as n from books where listed and carton is null`)).toEqual([{ n: 2 }]);
 });
 
 test('one bad row cancels the whole upload', async () => {
