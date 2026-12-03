@@ -50,6 +50,24 @@ export function supabaseApi(url: string, key: string): Api {
       localStorage.removeItem(CACHE_KEY);
       await db.auth.signOut({ scope: 'local' });
     },
+    async ownPassword() {
+      const { data } = await db.auth.getSession();
+      return data.session?.user.user_metadata?.own_password === true;
+    },
+    async changePassword(username, current, next) {
+      // Asking again for the current one protects a phone left unlocked on the counter.
+      const again = await db.auth.signInWithPassword({ email: `${username}@example.com`, password: current });
+      if (again.error) {
+        if (again.error.status === 400) throw new Shown('كلمة المرور الحالية غير صحيحة.');
+        if (again.error.status === 429) throw new Shown('محاولات كثيرة. انتظر دقيقة وجرّب مرة ثانية.');
+        throw again.error;
+      }
+      const { error } = await db.auth.updateUser({ password: next, data: { own_password: true } });
+      if (!error) return;
+      if (error.code === 'weak_password') throw new Shown('كلمة المرور هذه ضعيفة. اختر أطول منها أو امزج حروفاً وأرقاماً.');
+      if (error.code === 'same_password') throw new Shown('اختر كلمة مرور مختلفة عن الحالية.');
+      throw error;
+    },
     async saveProfile(p) {
       const id = await uid();
       return remember(ok(await db.from('profiles').update({ ...p, welcomed_at: new Date().toISOString() }).eq('id', id).select(PROFILE).single()) as Profile);

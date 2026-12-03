@@ -4,7 +4,7 @@ import { stamp, today } from '../lib/day';
 import { LABEL, downloadWorkbook, readWorkbook, reviewSheet, type Review } from '../lib/excel';
 import type { Book, ImportLog } from '../types';
 import { Editor } from './Editor';
-import { open } from './Books';
+import { No, open } from './Books';
 
 const show = (key: string, v: unknown) => {
   if (v === null || v === undefined || v === '') return 'فارغ';
@@ -79,7 +79,7 @@ export function UpdateScreen({ api, books, refresh, onBook, flash }: {
         <ul className="changes">{review.changes.slice(0, all ? undefined : 50).map((c) => (
           <li key={c.no}><label>
             <input type="checkbox" checked={!skip.has(c.no)} onChange={() => { const s = new Set(skip); if (!s.delete(c.no)) s.add(c.no); setSkip(s); }} />
-            <span><strong><span className="no">{c.no}</span> {c.title}</strong>
+            <span><strong><No value={c.no} /> {c.title}</strong>
               {c.isNew ? <em>كتاب جديد</em> : Object.entries(c.patch).map(([k, v]) => (
                 <span key={k} className="diff">{LABEL[k as keyof typeof LABEL]}: <del>{show(k, c.before?.[k as keyof Book])}</del> ← <ins>{show(k, v)}</ins></span>
               ))}</span>

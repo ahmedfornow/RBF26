@@ -64,8 +64,6 @@ export function ShelfView({ slot }: { slot: Slot }) {
   const cols = ZONES[slot.zone].cols[slot.level];
   const rows = slot.level === 'R' ? 9 : 2;
   const w = 560 / cols, h = slot.level === 'R' ? 36 : 44;
-  // Standing outside on the left or right, the count runs the way the atlas lists it, so only the number is shown there.
-  if (slot.zone === 'N' || slot.zone === 'R') return null;
   return (
     <figure className="map shelf">
       <svg viewBox={`0 0 600 ${rows * h + 44}`} role="img" aria-label="منظر الرفوف من الأمام">
@@ -80,7 +78,7 @@ export function ShelfView({ slot }: { slot: Slot }) {
         </g>
         <text x={30 + w / 2 + 4} y={rows * h + 32}>1</text>
         <text x={590 - w / 2 - 4} y={rows * h + 32}>{cols}</text>
-        <text x={310} y={rows * h + 32}>{slot.zone === 'W' ? 'وأنت داخل الجناح وتشوف الجدار' : 'وأنت واقف في الممر'}</text>
+        <text x={310} y={rows * h + 32}>{slot.zone === 'W' ? 'وأنت داخل الجناح وتشوف الجدار' : 'وأنت واقف مكان الزائر'}</text>
       </svg>
     </figure>
   );

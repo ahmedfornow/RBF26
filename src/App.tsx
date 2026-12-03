@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { connect, say, type Api } from './data/api';
 import { stamp } from './lib/day';
-import { BookScreen, SearchScreen, type SearchState } from './screens/Books';
+import { BookScreen, SearchScreen, place, type SearchState } from './screens/Books';
 import { Login, Welcome } from './screens/Enter';
+import { PasswordScreen } from './screens/Password';
 import { AssignScreen, TodayScreen, loadDay, pending, type Day } from './screens/Tasks';
 import { UpdateScreen } from './screens/Update';
 import type { Book, Profile } from './types';
 
-type Tab = 'search' | 'today' | 'update';
+const Booth3D = lazy(() => import('./screens/Booth3D'));
+history.scrollRestoration = 'manual';
+
+type Tab = 'search' | 'booth' | 'today' | 'update';
 const CACHE = 'rbf-data', FILE = './books.json';
 
 /** The last books seen on this phone, so search keeps working when the hall's network does not. */
@@ -20,7 +24,7 @@ const newest = (b: Book[]) => b.reduce((m, x) => ((x.updated_at ?? '') > m ? x.u
 function useHash() {
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {
-    const on = () => { history.replaceState({ inApp: true }, ''); setHash(location.hash); scrollTo(0, 0); };
+    const on = () => { history.replaceState({ inApp: true }, ''); setHash(location.hash); };
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
@@ -51,6 +55,9 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
   const [day, setDay] = useState<Day | null>(null);
   const [toast, setToast] = useState('');
   const [profile, setProfile] = useState(false);
+  const [password, setPassword] = useState<'' | 'first' | 'asked'>('');
+  const [focus, setFocus] = useState<{ no: number } | null>(null);
+  const [boothUsed, setBoothUsed] = useState(false);
   const [find, setFind] = useState<SearchState>({ query: '', genre: null });
   const latest = useRef<Book[]>([]);
   const keep = useCallback((b: Book[]) => { latest.current = b; setBooks(b); writeCache(b); }, []);
@@ -103,6 +110,20 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
     return () => { stop = true; clearInterval(timer); document.removeEventListener('visibilitychange', poll); removeEventListener('online', poll); };
   }, [api, me.id, me.role, refresh, keep]);
 
+  // Offered once to each seller on a phone; a supervisor is reminded at every visit until it is done.
+  const later = me.role === 'supervisor' ? sessionStorage : localStorage;
+  useEffect(() => {
+    api.ownPassword().then((own) => { if (!own && navigator.onLine && !later.getItem(`rbf-pw-${me.id}`)) setPassword('first'); }).catch(() => {});
+  }, [api, me.id, later]);
+
+  const bookNo = /^#\/book\/(\d+)$/.exec(hash)?.[1];
+  // The list stays in place under a book's page, so going back lands exactly where it was.
+  const wasBook = useRef(bookNo);
+  useLayoutEffect(() => {
+    if (bookNo) scrollTo(0, 0); else if (wasBook.current) scrollTo(0, place.scroll);
+    wasBook.current = bookNo;
+  }, [bookNo]);
+
   async function leave() {
     if (!confirm('تسجيل الخروج من هذا الجهاز؟')) return;
     await caches?.delete(CACHE).catch(() => {});
@@ -111,17 +132,20 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
     setMe(null);
   }
 
-  if (profile) return <Welcome api={api} me={me} onDone={(p) => { setMe(p); setProfile(false); }} onCancel={() => setProfile(false)} />;
+  if (password) return <PasswordScreen api={api} me={me} first={password === 'first'}
+    onDone={() => { setPassword(''); setProfile(false); flash('تم تغيير كلمة المرور'); }}
+    onSkip={() => { if (password === 'first') later.setItem(`rbf-pw-${me.id}`, '1'); setPassword(''); }} />;
+  if (profile) return <Welcome api={api} me={me} onDone={(p) => { setMe(p); setProfile(false); }} onCancel={() => setProfile(false)} onPassword={() => setPassword('asked')} />;
 
-  const bookNo = /^#\/book\/(\d+)$/.exec(hash)?.[1];
   const sup = me.role === 'supervisor';
   const unread = day && !sup ? pending(day, me).length : 0;
-  const go = (t: Tab) => { setTab(t); if (bookNo) location.hash = '#/'; scrollTo(0, 0); };
-  const tabs: [Tab, string][] = sup ? [['search', 'البحث'], ['today', 'الملاحظات'], ['update', 'التحديث']] : [['search', 'البحث'], ['today', 'اليوم']];
+  const go = (t: Tab) => { place.scroll = 0; if (t === 'booth') setBoothUsed(true); setTab(t); if (bookNo) location.hash = '#/'; scrollTo(0, 0); };
+  const show3d = (no: number) => { setFocus({ no }); go('booth'); };
+  const tabs: [Tab, string][] = sup ? [['search', 'البحث'], ['booth', '3D Booth'], ['today', 'الملاحظات'], ['update', 'التحديث']] : [['search', 'البحث'], ['booth', '3D Booth'], ['today', 'اليوم']];
   const last = newest(books);
 
   return (
-    <div className="app">
+    <div className={tab === 'booth' && !bookNo ? 'app full' : 'app'}>
       <header className="bar">
         <span className="brand">جناح تشكيل <b dir="ltr">A60</b></span>
         <button onClick={() => setProfile(true)}>{me.display_name}</button>
@@ -129,12 +153,16 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
       </header>
       {!online && <p className="offline" role="status">بدون إنترنت. البحث شغال على آخر بيانات محفوظة.</p>}
       <main>
+        {loaded && bookNo && <BookScreen key={bookNo} no={Number(bookNo)} books={books} me={me} api={api} onBook={onBook} flash={flash} show3d={show3d} />}
+        {loaded && boothUsed && <div hidden={tab !== 'booth' || !!bookNo}><Suspense fallback={<p className="loading">نبني الجناح…</p>}><Booth3D books={books} focus={focus} /></Suspense></div>}
+        <div hidden={!!bookNo || tab === 'booth'}>
         {!loaded ? <p className="loading">نجهّز الكتب…</p>
-          : bookNo ? <BookScreen key={bookNo} no={Number(bookNo)} books={books} me={me} api={api} onBook={onBook} flash={flash} />
+          : tab === 'booth' ? null
           : tab === 'search' ? <SearchScreen books={books} me={me} updated={last ? stamp(last) : ''} state={find} setState={setFind} />
           : tab === 'update' ? <UpdateScreen api={api} books={books} refresh={refresh} onBook={onBook} flash={flash} />
           : sup ? <AssignScreen api={api} day={day} reload={reloadDay} flash={flash} />
           : <TodayScreen api={api} me={me} day={day} reload={reloadDay} flash={flash} />}
+        </div>
       </main>
       {toast && <p className="toast" role="status">{toast}</p>}
       <nav className="tabs">

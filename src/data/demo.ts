@@ -33,6 +33,11 @@ export async function demoApi(): Promise<Api> {
       s.me = username; keep(); return me();
     },
     async signOut() { s.me = null; keep(); },
+    ownPassword: async () => !!localStorage.getItem(`rbf-demo-pw-${s.me}`),
+    async changePassword(_u, current) {
+      if (current === 'wrong') throw new Shown('كلمة المرور الحالية غير صحيحة.');
+      localStorage.setItem(`rbf-demo-pw-${s.me}`, '1');
+    },
     async saveProfile(p) { Object.assign(me(), p, { welcomed_at: new Date().toISOString() }); keep(); return { ...me() }; },
     books: async (since) => s.books.filter((b) => !since || (b.updated_at ?? '') > since).map((b) => ({ ...b })),
     async saveBook(no, patch) { const b = put({ no, patch }); keep(); return b; },

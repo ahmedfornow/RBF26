@@ -37,7 +37,7 @@ export function Login({ api, onDone }: { api: Api; onDone: (p: Profile) => void 
 }
 
 /** Shown once, on the first visit: just enough to greet the person by name. */
-export function Welcome({ api, me, onDone, onCancel }: { api: Api; me: Profile; onDone: (p: Profile) => void; onCancel?: () => void }) {
+export function Welcome({ api, me, onDone, onCancel, onPassword }: { api: Api; me: Profile; onDone: (p: Profile) => void; onCancel?: () => void; onPassword?: () => void }) {
   const [name, setName] = useState(me.display_name ?? '');
   const [genre, setGenre] = useState<string | null>(me.favorite_genre);
   const [error, setError] = useState('');
@@ -71,6 +71,7 @@ export function Welcome({ api, me, onDone, onCancel }: { api: Api; me: Profile; 
         </fieldset>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{first ? 'يلا نبدأ' : 'حفظ'}</button>
+        {onPassword && <button type="button" className="secondary" onClick={onPassword}>تغيير كلمة المرور</button>}
         {onCancel && <button type="button" className="quiet" onClick={onCancel}>رجوع</button>}
       </form>
     </main>

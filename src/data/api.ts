@@ -5,6 +5,9 @@ export interface Api {
   me(): Promise<Profile | null>;
   signIn(username: string, password: string): Promise<Profile>;
   signOut(): Promise<void>;
+  /** False until the person replaces the password they were given. */
+  ownPassword(): Promise<boolean>;
+  changePassword(username: string, current: string, next: string): Promise<void>;
   saveProfile(p: { display_name: string; favorite_genre: string | null }): Promise<Profile>;
 
   books(since?: string): Promise<Book[]>;

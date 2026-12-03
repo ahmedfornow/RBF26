@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { Book } from '../types';
+import { BOOK, place, type V3 } from './booth3d';
 import { today } from './day';
 import { reviewSheet } from './excel';
 import { buildIndex, search, similar } from './search';
@@ -51,6 +52,25 @@ test('slots', () => {
   expect(parseSlot('W-T1-01')).toBeNull();
   expect(parseSlot('N-L3-01')).toBeNull();
   expect(neighbourCodes(parseSlot('W-R1-35')!)).toEqual(['W-R1-34']);
+});
+
+test('3D: every slot has its own spot inside the booth, as the atlas draws it', () => {
+  const codes = Object.entries({ 'N-T': [3, 26], 'F-T': [3, 22], 'R-T': [3, 22], 'N-L': [2, 26], 'F-L': [2, 28], 'R-L': [2, 22], 'W-R': [9, 35] })
+    .flatMap(([k, [rows, cols]]) => Array.from({ length: rows * cols }, (_, i) => `${k}${Math.floor(i / cols) + 1}-${String((i % cols) + 1).padStart(2, '0')}`));
+  const all = codes.map((c) => place(parseSlot(c)!));
+  const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  for (const [i, p] of all.entries()) {
+    expect(Math.abs(p.centre[0])).toBeLessThan(3);
+    expect(Math.abs(p.centre[2])).toBeLessThan(3);
+    for (const q of all.slice(i + 1)) expect(dist(p.centre, q.centre)).toBeGreaterThan(BOOK.w);
+  }
+  const at = (c: string) => place(parseSlot(c)!).centre;
+  expect(at('N-T1-01')[0]).toBeLessThan(at('N-T3-01')[0]); // T1 is nearest the visitor
+  expect(at('N-T1-01')[2]).toBeLessThan(at('N-T1-26')[2]); // N starts at the back
+  expect(at('R-T1-01')[2]).toBeGreaterThan(at('R-T1-22')[2]); // R starts at the front
+  expect(at('F-T1-01')[0]).toBeLessThan(at('F-T1-22')[0]);
+  expect(at('F-T1-12')[0] - at('F-T1-11')[0]).toBeGreaterThan(0.8 + BOOK.w); // signing space stays clear
+  expect(at('W-R1-01')[1]).toBeGreaterThan(at('W-R9-01')[1]);
 });
 
 test('the day ends at 02:00 in Riyadh', () => {
