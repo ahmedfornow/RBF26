@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { say, type Api } from '../data/api';
 import { GENRES, type Profile } from '../types';
+import { Logo } from './Logo';
 
 const latin = (v: string) => v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).trim();
 
@@ -16,10 +17,10 @@ export function Login({ api, onDone }: { api: Api; onDone: (p: Profile) => void 
     try { onDone(await api.signIn(latin(user).toLowerCase(), latin(pass))); } catch (x) { setError(say(x)); setBusy(false); }
   }
   return (
-    <main className="enter">
+    <main className="enter door">
       <header>
-        <p className="booth-tag" dir="ltr">A60</p>
-        <h1>جناح تشكيل</h1>
+        <Logo className="enter-logo" />
+        <h1>جناح <b dir="ltr">A60</b></h1>
         <p>معرض الرياض الدولي للكتاب 2026</p>
       </header>
       <form onSubmit={go}>

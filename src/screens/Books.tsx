@@ -1,12 +1,16 @@
-import { useMemo, useRef, useState, type TouchEvent } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
 import { say, type Api } from '../data/api';
 import { coverCors, coverUrl, type CoverSize } from '../lib/cover';
 import { dayName, greeting, today } from '../lib/day';
 import { buildIndex, search, similar } from '../lib/search';
-import { describeSlot, neighbourCodes, parseSlot } from '../lib/slot';
+import { describeSlot, neighbourCodes, parseSlot, type Slot } from '../lib/slot';
 import { GENRES, type Book, type Profile } from '../types';
 import { BoothMap, ShelfView } from './BoothMap';
 import { Editor } from './Editor';
+import { Guard } from './Guard';
+import type { Step } from './WhereLive';
+
+const WhereLive = lazy(() => import('./WhereLive'));
 
 /** The list a book was opened from, so its page can step to the next one without going back. */
 let trail: number[] = [];
@@ -110,12 +114,57 @@ export function SearchScreen({ books, me, updated, state, setState }: {
 
 const LONG = 260;
 
+/** Where the book is, as three steps a seller walks: which counter, which row, which column. The picture follows them. */
+function Where({ book, slot, books, show3d }: { book: Book; slot: Slot; books: Book[]; show3d: (no: number) => void }) {
+  const [near, setNear] = useState(false);
+  const [flat, setFlat] = useState(false);
+  const [step, setStep] = useState<Step>(1);
+  const [go, setGo] = useState<{ step: Step | 0; n: number }>({ step: 0, n: 0 });
+  const box = useRef<HTMLElement>(null);
+  const w = describeSlot(slot);
+  const lines = [w.place, w.row, w.col];
+  const beside = neighbourCodes(slot).map((c) => books.find((b) => b.slot === c)).filter((b): b is Book => !!b);
+
+  // Starts when it comes into view and the person has stopped flicking through books.
+  useEffect(() => {
+    let timer = 0;
+    const eye = new IntersectionObserver(([e]) => {
+      clearTimeout(timer);
+      if (e.isIntersecting) timer = window.setTimeout(() => { setNear(true); eye.disconnect(); }, 350);
+    }, { threshold: 0.35 });
+    eye.observe(box.current!);
+    return () => { clearTimeout(timer); eye.disconnect(); };
+  }, []);
+
+  const still = <><ShelfView slot={slot} />{slot.zone !== 'W' && <BoothMap slot={slot} />}</>;
+  const wait = <div className="live"><p>نمشي لمكانه…</p></div>;
+  return (
+    <section ref={box} className={`where z-${slot.zone}`}>
+      <div className="where-head"><h2>وين تلقاه</h2><span className="slot big" dir="ltr">{slot.code}</span></div>
+      {flat ? still : !near ? wait : (
+        <Guard fallback={still}><Suspense fallback={wait}>
+          <WhereLive book={book} books={books} go={go} onStep={setStep} onFail={() => setFlat(true)} onOpen={() => show3d(book.no)} />
+        </Suspense></Guard>
+      )}
+      <ol className="walk">{lines.map((t, i) => (
+        <li key={i}><button disabled={flat} aria-current={!flat && step === i + 1 ? 'step' : undefined} onClick={() => setGo({ step: (i + 1) as Step, n: go.n + 1 })}><i>{i + 1}</i>{t}</button></li>
+      ))}</ol>
+      <div className="where-foot">
+        {beside.length > 0 && <p className="beside">جنبه: {beside.map((b, i) => (
+          <span key={b.no}>{i > 0 && ' · '}<button className="link" onClick={() => open(b.no, beside)}>{b.title}</button></span>))}</p>}
+        {!flat && <button className="link" onClick={() => setGo({ step: 0, n: go.n + 1 })}>أعد الطريق</button>}
+      </div>
+    </section>
+  );
+}
+
 export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
   no: number; books: Book[]; me: Profile; api: Api; onBook: (b: Book) => void; flash: (t: string) => void; show3d: (no: number) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false);
+  const zoom = useRef<HTMLDialogElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const book = books.find((b) => b.no === no);
   const like = useMemo(() => (book ? similar(book, books, 10) : []), [book, books]);
@@ -124,8 +173,6 @@ export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
   if (!book) return <section><button className="back" onClick={back}>رجوع</button><div className="empty"><h2>ما فيه كتاب برقم {no}</h2></div></section>;
 
   const slot = parseSlot(book.slot);
-  const where = slot && describeSlot(slot);
-  const beside = slot ? neighbourCodes(slot).map((c) => books.find((b) => b.slot === c)).filter((b): b is Book => !!b) : [];
   const sup = me.role === 'supervisor';
   const i = trail.indexOf(no);
   const prev = i > 0 ? trail[i - 1] : null, next = i >= 0 && i < trail.length - 1 ? trail[i + 1] : null;
@@ -166,16 +213,25 @@ export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
       </div>
       {!book.available && <p className="sold" role="status"><b>نفد من المخزون</b>{like.length > 0 && <span>اقترح بديلاً من الكتب القريبة تحت.</span>}</p>}
 
-      <div className="book-top">
-        <Cover book={book} width={480} />
-        <div>
+      <header className="hero">
+        {book.cover_url && <img className="hero-back" src={coverUrl(book.cover_url, 128)} crossOrigin={coverCors(book.cover_url)} alt="" />}
+        <button className="tome" onClick={() => book.cover_url && zoom.current?.showModal()} aria-label={book.cover_url ? 'تكبير الغلاف' : undefined} disabled={!book.cover_url}>
+          <span className="tome-in"><Cover book={book} width={480} /><i className="tome-pages" /></span>
+        </button>
+        <div className="hero-text">
           <No value={book.no} big />
           <h1>{book.title}</h1>
           {book.author && <p className="author">{book.author}</p>}
-          <Price value={book.price} />
-          {sup && book.qty !== null && <p className="qty">الكمية: {book.qty}</p>}
         </div>
-      </div>
+      </header>
+      <ul className="facts">
+        <li><Price value={book.price} /></li>
+        <li className={book.available ? 'ok' : 'gone'}>{book.available ? 'متوفر' : 'نفد'}{sup && book.qty !== null && <small>{book.qty} نسخة</small>}</li>
+        {book.genre && <li>{book.genre}</li>}
+      </ul>
+      {book.cover_url && <dialog ref={zoom} className="big-cover" onClick={() => zoom.current?.close()}>
+        <img src={coverUrl(book.cover_url, 480)} crossOrigin={coverCors(book.cover_url)} alt={`غلاف ${book.title}`} /><button className="secondary">إغلاق</button>
+      </dialog>}
       {sup && (
         <div className="actions">
           <button className={book.available ? 'danger' : 'primary'} disabled={busy} onClick={toggle}>{book.available ? 'نفد من المخزون' : 'رجع متوفراً'}</button>
@@ -183,20 +239,7 @@ export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
         </div>
       )}
 
-      {slot && where ? (
-        <section className={`where z-${slot.zone}`}>
-          <div className="where-head">
-            <div><h2>{where.place}</h2><p>{where.row}</p><p>{where.col}</p></div>
-            <span className="slot big" dir="ltr">{slot.code}</span>
-          </div>
-          <ShelfView slot={slot} />
-          {slot.zone !== 'W' && <BoothMap slot={slot} />}
-          <div className="where-foot">
-            {beside.length > 0 && <p className="beside">جنبه على نفس الصف: {beside.map((b) => b.title).join(' · ')}</p>}
-            <button className="secondary wide" onClick={() => show3d(no)}>شوف مكانه في 3D Booth</button>
-          </div>
-        </section>
-      ) : <p className="where none">مكان الكتاب غير مسجّل. اسأل المشرف.</p>}
+      {slot ? <Where book={book} slot={slot} books={books} show3d={show3d} /> : <p className="where none">مكان الكتاب غير مسجّل. اسأل المشرف.</p>}
 
       <section>
         <h2>عن الكتاب</h2>
@@ -205,7 +248,7 @@ export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
           {book.description.length > LONG && <button className="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'عرض أقل' : 'اقرأ الباقي'}</button>}
         </> : <p className="muted">ما وصلنا وصف لهذا الكتاب بعد.</p>}
         <dl>
-          {([['التصنيف', book.genre], ['النوع', book.kind], ['الصفحات', book.pages], ['سنة النشر', book.year], ['الناشر', book.publisher], ['ISBN', book.isbn]] as const)
+          {([['النوع', book.kind], ['الصفحات', book.pages], ['سنة النشر', book.year], ['الناشر', book.publisher], ['ISBN', book.isbn]] as const)
             .filter(([, v]) => v !== null && v !== '').map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
       </section>

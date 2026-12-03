@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BOOK, SHELF_Y, SIDES, TABLE, add, mul, place, type Placement, type V3 } from '../lib/booth3d';
 import { coverCors, coverUrl, type CoverSize } from '../lib/cover';
+import { drawLogo } from '../lib/logo';
 import { parseSlot, type Zone } from '../lib/slot';
 import type { Book } from '../types';
 
@@ -90,16 +91,26 @@ export class BoothScene {
   private tween: { t0: number; ms: number; p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Vector3; q1: THREE.Vector3 } | null = null;
   private down: { x: number; y: number; t: number } | null = null;
   private fingers = 0;
-  private gone = false;
   private sized = false;
   private view: View = 'all';
   private watcher: ResizeObserver;
+  /** null until first shown; then true inside a book's page, false in the 3D tab. */
+  private mini: boolean | null = null;
+  private kept: { p: THREE.Vector3; q: THREE.Vector3; view: View; no: number | null; sliding: boolean } | null = null;
+  private marked: Item | null = null;
+  private sliding = false;
+  private pin = new THREE.Group();
+  private bounce = 0;
+  private timers: number[] = [];
+  private host: HTMLElement = document.createElement('div');
+  private onPick: (no: number | null) => void = () => {};
+  private onProgress: (done: number, total: number) => void = () => {};
+  private progress: [number, number] = [0, 1];
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  constructor(private host: HTMLElement, private onPick: (no: number | null) => void, private onProgress: (done: number, total: number) => void) {
+  constructor() {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    host.append(this.renderer.domElement);
     this.scene.background = new THREE.Color('#dfe7e5');
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#b7aa97', 2.4), this.booksGroup, this.pillar);
     const sun = new THREE.DirectionalLight('#fff3df', 1.5);
@@ -115,6 +126,7 @@ export class BoothScene {
     this.ring.matrixAutoUpdate = false;
     this.ring.visible = false;
     this.scene.add(this.ring);
+    this.buildPin();
     this.build();
 
     const el = this.renderer.domElement;
@@ -123,25 +135,37 @@ export class BoothScene {
     el.addEventListener('pointercancel', this.cancel);
     el.addEventListener('webglcontextrestored', this.ask); // phones drop the 3D picture while another app is open
     this.watcher = new ResizeObserver(this.resize);
-    this.watcher.observe(host);
-    this.resize();
   }
 
-  dispose() {
-    this.gone = true;
-    this.generation++;
-    cancelAnimationFrame(this.frame);
-    clearTimeout(this.idle);
+  /** Moves the booth into a page. The 3D tab gets back the view it was left with. */
+  attach(host: HTMLElement, mini: boolean, onPick: typeof this.onPick = () => {}, onProgress: typeof this.onProgress = () => {}) {
+    this.stopTour();
+    if (mini && this.mini === false) {
+      this.kept = { p: this.camera.position.clone(), q: this.controls.target.clone(), view: this.view, no: this.marked?.book.no ?? null, sliding: this.sliding };
+    }
+    const back = !mini && this.mini !== false;
+    this.mini = mini;
+    this.host = host;
+    this.onPick = onPick;
+    this.onProgress = onProgress;
+    this.tween = null;
+    this.fingers = 0;
+    // Inside a page the picture must not catch the finger that scrolls it.
+    this.controls.enabled = !mini;
+    this.renderer.domElement.style.pointerEvents = mini ? 'none' : '';
     this.watcher.disconnect();
-    this.controls.dispose();
-    this.clearBooks();
-    this.scene.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      o.geometry.dispose();
-      for (const m of [o.material].flat() as THREE.MeshBasicMaterial[]) { m.map?.dispose(); m.dispose(); }
-    });
-    this.renderer.dispose();
-    this.renderer.domElement.remove();
+    host.append(this.renderer.domElement);
+    this.watcher.observe(host);
+    this.resize();
+    if (back) {
+      if (this.kept) {
+        const k = this.kept;
+        this.camera.position.copy(k.p); this.controls.target.copy(k.q);
+        this.view = k.view; this.slide(k.sliding);
+        this.mark((k.no && this.byNo.get(k.no)) || null);
+      } else this.go('all', true);
+    }
+    onProgress(...this.progress);
   }
 
   // ------------------------------------------------------------ books
@@ -207,6 +231,7 @@ export class BoothScene {
     const queue = this.items.filter((it) => it.book.cover_url);
     const total = queue.length;
     let done = 0, last = 0;
+    const tell = (d: number) => { this.progress = [d, total]; this.onProgress(d, total); };
     const flush = () => { for (const p of this.pages) if (p.dirty) { p.texture.needsUpdate = true; p.dirty = false; } this.ask(); };
     const worker = async () => {
       for (let it = queue.shift(); it; it = queue.shift()) {
@@ -218,11 +243,11 @@ export class BoothScene {
           p.dirty = true;
         }
         done++;
-        if (performance.now() - last > 350) { last = performance.now(); flush(); this.onProgress(done, total); }
+        if (performance.now() - last > 350) { last = performance.now(); flush(); tell(done); }
       }
     };
     await Promise.all(Array.from({ length: 10 }, worker));
-    if (gen === this.generation) { flush(); this.onProgress(total, total); }
+    if (gen === this.generation) { flush(); tell(total); }
   }
 
   /** Once the camera rests, the covers that fill the screen are swapped for readable ones. */
@@ -276,7 +301,7 @@ export class BoothScene {
     this.ask();
   };
 
-  go(view: View, now = false) {
+  go(view: View, now = false, from?: V3) {
     this.view = view;
     const tall = this.camera.aspect < 0.9;
     this.slide(view !== 'all' && view !== 'top');
@@ -288,7 +313,7 @@ export class BoothScene {
       W: { at: [0, 1.65, -2.8], from: [0, 0.12, 1], w: 5.9, h: 3.4, along: [1, 0, 0] },
       top: { at: [0, 0, 0], from: [0, 1, 0.001], w: 6.3, h: 6.3 },
     };
-    const v = V[view], tan = Math.tan((this.camera.fov * Math.PI) / 360);
+    const v = from ? { ...V[view], from } : V[view], tan = Math.tan((this.camera.fov * Math.PI) / 360);
     const high = v.h / 2 / tan, wide = v.w / 2 / (tan * this.camera.aspect);
     const at = vec(v.at);
     // A phone cannot show a whole shelf at a readable size: it opens at column 01 and slides along from there.
@@ -301,6 +326,7 @@ export class BoothScene {
 
   /** Along a shelf one finger slides and two turn; around the booth it is the other way round. */
   private slide(on: boolean) {
+    this.sliding = on;
     this.controls.touches = { ONE: on ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE, TWO: on ? THREE.TOUCH.DOLLY_ROTATE : THREE.TOUCH.DOLLY_PAN };
     this.controls.mouseButtons = { LEFT: on ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: on ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN };
   }
@@ -319,6 +345,36 @@ export class BoothScene {
     return true;
   }
 
+  /** 1: the whole booth. 2: its part of the shelf. 3: the book itself. */
+  level(no: number, step: 1 | 2 | 3, ms: number) {
+    const it = this.byNo.get(no);
+    if (!it) return;
+    const from: Record<Zone, V3> = { N: [-0.9, 0.75, 0.5], F: [0.2, 0.62, 1], R: [0.9, 0.75, 0.5], W: [0.22, 0.4, 1] };
+    if (step === 1) this.go('all', ms === 0, from[it.zone]);
+    else {
+      const flat = it.at.normal[1] > 0.9;
+      const out = it.zone === 'W' ? [0, 0, 1] as V3 : mul(SIDES[it.zone].inward, -1);
+      const dir = step === 2 ? add(out, [0, it.zone === 'W' ? 0.16 : 0.8, 0]) : flat ? add(it.at.normal, mul(it.at.up, -0.7)) : add(it.at.normal, [0, 0.12, 0]);
+      const at = vec(it.at.centre);
+      this.view = it.zone === 'W' ? 'W' : 'all';
+      this.fly(at.clone().addScaledVector(vec(dir).normalize(), step === 2 ? 2.3 : 0.78), at, ms);
+    }
+    this.mark(it);
+  }
+
+  /** Walks the camera to a book the way a person would look for it. */
+  tour(no: number, onStep: (s: 1 | 2 | 3) => void) {
+    this.stopTour();
+    if (!this.byNo.has(no)) return;
+    const run = (s: 1 | 2 | 3, ms: number) => { this.level(no, s, ms); onStep(s); };
+    if (this.calm) { run(3, 0); return; }
+    this.bounce = performance.now() + 5200;
+    run(1, 0);
+    this.timers = [window.setTimeout(() => run(2, 1300), 1300), window.setTimeout(() => run(3, 1200), 3300)];
+  }
+
+  stopTour() { this.timers.forEach(clearTimeout); this.timers = []; this.bounce = 0; }
+
   zoom(factor: number) {
     const from = this.tween ? this.tween.p1 : this.camera.position, at = this.tween ? this.tween.q1 : this.controls.target;
     const off = from.clone().sub(at);
@@ -327,6 +383,7 @@ export class BoothScene {
   }
 
   private mark(it: Item | null) {
+    this.marked = it;
     this.ring.visible = !!it;
     if (it) this.matrix(it.at, 0.0007, this.ring.matrix);
     this.ask();
@@ -338,7 +395,7 @@ export class BoothScene {
     this.ask();
   }
 
-  private ask = () => { if (!this.frame && !this.gone) this.frame = requestAnimationFrame(this.draw); };
+  private ask = () => { if (!this.frame) this.frame = requestAnimationFrame(this.draw); };
 
   private draw = () => {
     this.frame = 0;
@@ -346,7 +403,7 @@ export class BoothScene {
     if (this.tween) {
       const { t0, ms, p0, p1, q0, q1 } = this.tween;
       const t = ms ? Math.min(1, (performance.now() - t0) / ms) : 1;
-      const e = 1 - (1 - t) ** 3;
+      const e = this.mini ? (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2) : 1 - (1 - t) ** 3;
       this.camera.position.lerpVectors(p0, p1, e);
       this.controls.target.lerpVectors(q0, q1, e);
       if (t === 1) this.tween = null;
@@ -359,8 +416,9 @@ export class BoothScene {
     // The screen pillar would hide the wall's first columns when looking straight in.
     const c = this.camera.position;
     this.pillar.visible = !(this.view === 'W' && c.z > 2 && Math.abs(c.x) < 2.5);
+    this.placePin();
     this.renderer.render(this.scene, this.camera);
-    if (this.tween) this.ask();
+    if (this.tween || performance.now() < this.bounce) this.ask();
     clearTimeout(this.idle);
     this.idle = window.setTimeout(this.sharpen, 250);
   };
@@ -402,6 +460,31 @@ export class BoothScene {
 
   // ------------------------------------------------------------ the booth itself
 
+  private buildPin() {
+    const m = new THREE.MeshBasicMaterial({ color: '#f2a413', depthTest: false, transparent: true });
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.5, 24), m);
+    tip.rotation.x = Math.PI; tip.position.y = 0.75;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.78, 24, 16), m);
+    head.position.y = 1.75;
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), new THREE.MeshBasicMaterial({ color: '#16343a', depthTest: false, transparent: true }));
+    dot.position.y = 1.75;
+    tip.renderOrder = head.renderOrder = 10; dot.renderOrder = 11;
+    this.pin.add(tip, head, dot);
+    this.scene.add(this.pin);
+  }
+
+  /** A pin over the marked book that stays the same size on screen, and leaves once the book itself is clear. */
+  private placePin() {
+    const it = this.marked;
+    const d = it ? this.camera.position.distanceTo(vec(it.at.centre)) : 0;
+    this.pin.visible = !!it && d > 1.15;
+    if (!it || !this.pin.visible) return;
+    const hop = performance.now() < this.bounce ? Math.abs(Math.sin(performance.now() / 260)) * 0.9 : 0;
+    const size = d * 0.026 * Math.min(1, (d - 1.15) / 0.5);
+    this.pin.scale.setScalar(size);
+    this.pin.position.copy(vec(add(it.at.centre, mul(it.at.normal, 0.02)))).add(new THREE.Vector3(0, hop * size, 0));
+  }
+
   private build() {
     const mat = (color: string) => new THREE.MeshLambertMaterial({ color });
     const wood = mat('#b98a54'), dark = mat('#2c3231'), teal = mat('#3d9c8f'), base = mat('#6d6668'), white = mat('#f3f1ec');
@@ -440,9 +523,8 @@ export class BoothScene {
     head.position.z = -3.06;
     this.scene.add(head);
     sign(5.6, 0.9, 200, (c, W, H) => {
+      drawLogo(c, 'full', W * 0.83, H * 0.5, W * 0.32);
       c.fillStyle = '#fff';
-      c.font = `700 ${H * 0.5}px ${FONT}`; c.fillText('تشكيل', W * 0.83, H * 0.38);
-      c.font = `700 ${H * 0.17}px ${FONT}`; c.fillText('TASHKEEL', W * 0.83, H * 0.76);
       c.font = `600 ${H * 0.26}px ${FONT}`; c.fillText('نؤمن بالكلمة', W * 0.17, H * 0.5);
     }, [0, 3.38, -2.612], [0, 0, 0]);
     for (let r = 1; r <= 9; r++) {
@@ -477,7 +559,8 @@ export class BoothScene {
     for (const [at, turn, w] of [[[-2.65, 1.85, 3.004], [0, 0, 0], 0.6], [[-3.004, 1.85, 2.51], [0, -Math.PI / 2, 0], 0.8]] as [V3, V3, number][]) {
       sign(w, 1.7, 250, (c, W, H) => {
         c.fillStyle = '#10282c'; c.fillRect(0, H * 0.22, W, H * 0.78);
-        c.fillStyle = '#fff'; c.font = `700 ${W * 0.3}px ${FONT}`; c.fillText('تشكيل', W / 2, H * 0.1);
+        drawLogo(c, 'full', W / 2, H * 0.1, W * 0.8);
+        c.fillStyle = '#fff';
         c.font = `700 ${W * 0.36}px ${FONT}`; c.fillText('A60', W / 2, H * 0.6);
       }, at, turn, this.pillar);
     }

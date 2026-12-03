@@ -3,11 +3,12 @@ import { buildIndex, search } from '../lib/search';
 import { describeSlot, neighbourCodes, parseSlot } from '../lib/slot';
 import type { Book } from '../types';
 import { Cover, No, Price, open } from './Books';
-import { BoothScene, type View } from './boothScene';
+import type { BoothScene, View } from './boothScene';
+import { booth, shelve } from './boothShared';
 
 const VIEWS: [View, string][] = [['all', 'الجناح كامل'], ['N', 'اليسار'], ['F', 'الأمام'], ['R', 'اليمين'], ['W', 'الجدار'], ['top', 'من فوق']];
 
-export default function Booth3D({ books, focus }: { books: Book[]; focus: { no: number } | null }) {
+export default function Booth3D({ books, focus, active }: { books: Book[]; focus: { no: number } | null; active: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<BoothScene | null>(null);
   const [failed, setFailed] = useState(false);
@@ -19,24 +20,16 @@ export default function Booth3D({ books, focus }: { books: Book[]; focus: { no: 
   const hits = useMemo(() => (query.trim() ? search(index, query, 6) : []), [index, query]);
 
   useEffect(() => {
-    let s: BoothScene;
+    if (!active) return;
     try {
-      s = new BoothScene(host.current!, (no) => { setPicked(no); if (no) { setView(null); s.focus(no); } }, (d, t) => setProgress(t ? d / t : 1));
-    } catch (e) { console.error(e); setFailed(true); return; }
-    scene.current = s;
-    return () => { scene.current = null; s.dispose(); };
-  }, []);
+      const s = booth();
+      s.attach(host.current!, false, (no) => { setPicked(no); if (no) { setView(null); s.focus(no); } }, (d, t) => setProgress(t ? d / t : 1));
+      scene.current = s;
+    } catch (e) { console.error(e); setFailed(true); }
+    return () => { scene.current = null; };
+  }, [active]);
 
-  // Rebuild the shelves only when something visible there changed, not on every refresh.
-  const signature = books.map((b) => `${b.no}${b.slot}${b.available}${b.cover_url}${b.title}`).join('|');
-  useEffect(() => {
-    // Titles and numbers are drawn on canvases, which do not wait for the font by themselves.
-    let live = true;
-    const draw = () => { if (live) scene.current?.setBooks(books); };
-    Promise.all([document.fonts.load("700 20px 'IBM Plex Sans Arabic'", 'نفد 1'), document.fonts.load("600 20px 'IBM Plex Sans Arabic'", 'كتاب 1')]).then(draw, draw);
-    return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature]);
+  useEffect(() => { if (active && !failed) void shelve(books); }, [active, books, failed]);
 
   const show = (no: number) => { setQuery(''); setView(null); setPicked(no); scene.current?.focus(no); };
   useEffect(() => {

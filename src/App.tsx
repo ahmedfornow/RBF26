@@ -3,11 +3,14 @@ import { connect, say, type Api } from './data/api';
 import { stamp } from './lib/day';
 import { BookScreen, SearchScreen, place, type SearchState } from './screens/Books';
 import { Login, Welcome } from './screens/Enter';
+import { Broken, Guard } from './screens/Guard';
+import { Logo } from './screens/Logo';
 import { PasswordScreen } from './screens/Password';
 import { AssignScreen, TodayScreen, loadDay, pending, type Day } from './screens/Tasks';
 import { UpdateScreen } from './screens/Update';
 import type { Book, Profile } from './types';
 
+const loadBooth = () => Promise.all([import('./screens/Booth3D'), import('./screens/WhereLive')]);
 const Booth3D = lazy(() => import('./screens/Booth3D'));
 history.scrollRestoration = 'manual';
 
@@ -124,6 +127,9 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
     wasBook.current = bookNo;
   }, [bookNo]);
 
+  // Fetched quietly after the page settles, so the 3D booth also opens when the hall's network is down.
+  useEffect(() => { const t = setTimeout(() => { loadBooth().catch(() => {}); }, 4000); return () => clearTimeout(t); }, []);
+
   async function leave() {
     if (!confirm('تسجيل الخروج من هذا الجهاز؟')) return;
     await caches?.delete(CACHE).catch(() => {});
@@ -147,14 +153,14 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
   return (
     <div className={tab === 'booth' && !bookNo ? 'app full' : 'app'}>
       <header className="bar">
-        <span className="brand">جناح تشكيل <b dir="ltr">A60</b></span>
+        <span className="brand"><Logo /><b dir="ltr">A60</b></span>
         <button onClick={() => setProfile(true)}>{me.display_name}</button>
         <button onClick={leave}>خروج</button>
       </header>
       {!online && <p className="offline" role="status">بدون إنترنت. البحث شغال على آخر بيانات محفوظة.</p>}
       <main>
-        {loaded && bookNo && <BookScreen key={bookNo} no={Number(bookNo)} books={books} me={me} api={api} onBook={onBook} flash={flash} show3d={show3d} />}
-        {loaded && boothUsed && <div hidden={tab !== 'booth' || !!bookNo}><Suspense fallback={<p className="loading">نبني الجناح…</p>}><Booth3D books={books} focus={focus} /></Suspense></div>}
+        {loaded && bookNo && <Guard key={`g${bookNo}`} fallback={<Broken />}><BookScreen key={bookNo} no={Number(bookNo)} books={books} me={me} api={api} onBook={onBook} flash={flash} show3d={show3d} /></Guard>}
+        {loaded && boothUsed && <div hidden={tab !== 'booth' || !!bookNo}><Guard fallback={<Broken />}><Suspense fallback={<p className="loading">نبني الجناح…</p>}><Booth3D books={books} focus={focus} active={tab === 'booth' && !bookNo} /></Suspense></Guard></div>}
         <div hidden={!!bookNo || tab === 'booth'}>
         {!loaded ? <p className="loading">نجهّز الكتب…</p>
           : tab === 'booth' ? null

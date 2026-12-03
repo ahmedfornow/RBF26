@@ -3,9 +3,9 @@ export type Zone = 'N' | 'F' | 'R' | 'W';
 export interface Slot { code: string; zone: Zone; level: 'T' | 'L' | 'R'; row: number; col: number }
 
 export const ZONES: Record<Zone, { name: string; from: string; cols: { T: number; L: number; R: number } }> = {
-  N: { name: 'الطاولة اليسرى', from: 'من الخلف', cols: { T: 26, L: 26, R: 0 } },
+  N: { name: 'الطاولة اليسرى من جهة الممر', from: 'من الخلف', cols: { T: 26, L: 26, R: 0 } },
   F: { name: 'الطاولة الأمامية', from: 'من عمود الشاشة', cols: { T: 22, L: 28, R: 0 } },
-  R: { name: 'الطاولة اليمنى', from: 'من الأمام', cols: { T: 22, L: 22, R: 0 } },
+  R: { name: 'الطاولة اليمنى من جهة الممر', from: 'من الأمام', cols: { T: 22, L: 22, R: 0 } },
   W: { name: 'الجدار الخلفي', from: 'من اليسار', cols: { T: 0, L: 0, R: 35 } },
 };
 
