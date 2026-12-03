@@ -5,6 +5,12 @@ const SHELL = 'rbf-shell', COVERS = 'rbf-covers-2', MAX_COVERS = 1600;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(Promise.all([self.clients.claim(), caches.delete('rbf-covers')])));
 
+// One dropped connection should not cost a picture or a part of the page.
+const steady = async (go) => {
+  for (let i = 0; ; i++) {
+    try { return await go(); } catch (e) { if (i === 2 || !navigator.onLine) throw e; await new Promise((r) => setTimeout(r, 500 * (i + 1))); }
+  }
+};
 const save = async (name, req, res) => { const c = await caches.open(name); await c.put(req, res); return c; };
 
 self.addEventListener('fetch', (e) => {
@@ -14,7 +20,7 @@ self.addEventListener('fetch', (e) => {
 
   if (url.hostname === 'cdn.salla.sa') {
     // Always fetched the same way, so one saved copy serves the list and the 3D booth alike.
-    const ask = () => fetch(url.href, { mode: 'cors', credentials: 'omit', headers: { Accept: req.headers.get('Accept') || '*/*' } });
+    const ask = () => steady(() => fetch(url.href, { mode: 'cors', credentials: 'omit', headers: { Accept: req.headers.get('Accept') || '*/*' } }));
     e.respondWith(caches.open(COVERS).then((c) => c.match(url.href)).then((hit) => hit || ask().then((res) => {
       if (!res.ok) return res;
       const copy = res.clone();
@@ -31,7 +37,8 @@ self.addEventListener('fetch', (e) => {
 
   // Hashed files never change; everything else asks the network first so a new version shows at once.
   const fixed = url.pathname.includes('/assets/');
-  const fromNet = () => fetch(req).then((res) => {
+  // GitHub lets browsers keep the page for ten minutes; asking with no-cache makes a new version show at once.
+  const fromNet = () => steady(() => (fixed ? fetch(req) : fetch(req, { cache: 'no-cache' }))).then((res) => {
     if (res.ok) { const copy = res.clone(); e.waitUntil(save(SHELL, req, copy).catch(() => {})); }
     return res;
   });

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { connect, say, type Api } from './data/api';
+import { Ended, connect, say, type Api } from './data/api';
 import { stamp } from './lib/day';
 import { BookScreen, SearchScreen, place, type SearchState } from './screens/Books';
 import { Login, Welcome } from './screens/Enter';
@@ -24,6 +24,16 @@ const readCache = async (): Promise<Book[]> => {
 const writeCache = (b: Book[]) => { caches?.open(CACHE).then((c) => c.put(FILE, new Response(JSON.stringify(b)))).catch(() => {}); };
 const newest = (b: Book[]) => b.reduce((m, x) => ((x.updated_at ?? '') > m ? x.updated_at! : m), '');
 
+/** True when a newer version has been published than the one this page is running. */
+async function outdated(): Promise<boolean> {
+  if (!import.meta.env.PROD) return false;
+  const name = /assets\/index-[\w-]+\.js/;
+  const mine = name.exec([...document.scripts].map((s) => s.src).join(' '))?.[0];
+  const r = await fetch('./', { cache: 'no-store' }).catch(() => null);
+  const live = r?.ok ? name.exec(await r.text())?.[0] : undefined;
+  return !!mine && !!live && mine !== live;
+}
+
 function useHash() {
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {
@@ -39,7 +49,10 @@ export function App() {
   const [me, setMe] = useState<Profile | null>();
   const [fatal, setFatal] = useState('');
   useEffect(() => {
-    connect().then(async (a) => { setApi(a); setMe(a ? await a.me() : null); }).catch((e) => { setFatal(say(e)); setMe(null); });
+    connect().then(async (a) => {
+      a?.onEnded(() => { setMe((m) => { if (m) setFatal(new Ended().message); return null; }); });
+      setApi(a); setMe(a ? await a.me() : null);
+    }).catch((e) => { setFatal(say(e)); setMe(null); });
   }, []);
 
   if (api === null) return <main className="enter"><header><h1>الموقع قيد التجهيز</h1><p>لم تُربط قاعدة البيانات بعد.</p></header></main>;
@@ -54,7 +67,9 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
   const [tab, setTab] = useState<Tab>('search');
   const [books, setBooks] = useState<Book[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [online, setOnline] = useState(true);
+  const [net, setNet] = useState<'' | 'offline' | 'weak'>('');
+  const [stale, setStale] = useState(false);
+  const lost = useCallback(() => setNet(navigator.onLine ? 'weak' : 'offline'), []);
   const [day, setDay] = useState<Day | null>(null);
   const [toast, setToast] = useState('');
   const [profile, setProfile] = useState(false);
@@ -63,6 +78,7 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
   const [boothUsed, setBoothUsed] = useState(false);
   const [find, setFind] = useState<SearchState>({ query: '', genre: null });
   const latest = useRef<Book[]>([]);
+  const full = useRef(0); // when everything, not only what changed, was last loaded
   const keep = useCallback((b: Book[]) => { latest.current = b; setBooks(b); writeCache(b); }, []);
 
   const flash = useCallback((t: string) => setToast(t), []);
@@ -71,7 +87,7 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
   /** Everything, replacing what is here. Also how removed books disappear. */
   const refresh = useCallback(async () => {
     const b = await api.books();
-    keep(b); setOnline(true); setLoaded(true);
+    keep(b); full.current = Date.now(); setNet(''); setLoaded(true);
     return b;
   }, [api, keep]);
   const reloadDay = useCallback(async () => setDay(await loadDay(api)), [api]);
@@ -86,7 +102,7 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
     void (async () => {
       const cached = await readCache();
       if (!stop && cached.length && !latest.current.length) { latest.current = cached; setBooks(cached); setLoaded(true); }
-      await refresh().catch(() => { setOnline(false); setLoaded(true); });
+      await refresh().catch((e) => { if (!(e instanceof Ended)) lost(); setLoaded(true); });
       const d = await loadDay(api).catch(() => null);
       if (stop || !d) return;
       setDay(d);
@@ -97,21 +113,29 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
     const poll = async () => {
       if (document.hidden) return;
       try {
-        const changed = await api.books(newest(latest.current) || undefined);
+        // Everything again every quarter of an hour, or if the first load failed: changes alone can miss a late upload.
+        const changed = Date.now() - full.current > 900_000 ? (await refresh(), []) : await api.books(newest(latest.current) || undefined);
         if (changed.length) {
           const map = new Map(latest.current.map((b) => [b.no, b]));
           changed.forEach((b) => map.set(b.no, b));
           keep([...map.values()].sort((a, b) => a.no - b.no));
         }
-        setOnline(true);
+        setNet('');
         setDay(await loadDay(api));
-      } catch { setOnline(false); }
+        if (await outdated()) setStale(true);
+      } catch (e) {
+        if (e instanceof Ended) return;
+        lost();
+        clearTimeout(soon);
+        soon = window.setTimeout(poll, 12_000); // a weak network is worth asking again long before the next round
+      }
     };
+    let soon = window.setTimeout(poll, 20_000);
     const timer = setInterval(poll, 120_000);
     document.addEventListener('visibilitychange', poll);
     addEventListener('online', poll);
-    return () => { stop = true; clearInterval(timer); document.removeEventListener('visibilitychange', poll); removeEventListener('online', poll); };
-  }, [api, me.id, me.role, refresh, keep]);
+    return () => { stop = true; clearTimeout(soon); clearInterval(timer); document.removeEventListener('visibilitychange', poll); removeEventListener('online', poll); };
+  }, [api, me.id, me.role, refresh, keep, lost]);
 
   // Offered once to each seller on a phone; a supervisor is reminded at every visit until it is done.
   const later = me.role === 'supervisor' ? sessionStorage : localStorage;
@@ -159,12 +183,15 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
         <button onClick={() => setProfile(true)}>{me.display_name}</button>
         <button onClick={leave}>خروج</button>
       </header>
-      {!online && <p className="offline" role="status">بدون إنترنت. البحث شغال على آخر بيانات محفوظة.</p>}
+      {stale && <p className="offline new" role="status">نزلت نسخة أحدث من الموقع. <button className="link" onClick={() => location.reload()}>حدّث الآن</button></p>}
+      {net && <p className="offline" role="status">{net === 'offline' ? 'بدون إنترنت.' : 'الاتصال ضعيف، ونحاول من جديد.'}{books.length > 0 && ' البحث شغال على آخر بيانات محفوظة.'}</p>}
       <main>
         {loaded && bookNo && <Guard key={`g${bookNo}`} fallback={<Broken />}><BookScreen key={bookNo} no={Number(bookNo)} books={onSite} me={me} api={api} onBook={onBook} flash={flash} show3d={show3d} /></Guard>}
         {loaded && boothUsed && <div hidden={tab !== 'booth' || !!bookNo}><Guard fallback={<Broken />}><Suspense fallback={<p className="loading">نبني الجناح…</p>}><Booth3D books={onSite} focus={focus} active={tab === 'booth' && !bookNo} /></Suspense></Guard></div>}
         <div hidden={!!bookNo || tab === 'booth'}>
         {!loaded ? <p className="loading">نجهّز الكتب…</p>
+          : net && !books.length && tab !== 'today' ? <div className="empty"><h2>ما قدرنا نحمّل الكتب</h2><p>الاتصال انقطع قبل ما توصل. بياناتكم سليمة.</p>
+            <button className="primary" onClick={() => { setLoaded(false); refresh().catch((e) => { if (!(e instanceof Ended)) lost(); setLoaded(true); }); }}>جرّب مرة ثانية</button></div>
           : tab === 'booth' ? null
           : tab === 'search' ? <SearchScreen books={onSite} me={me} updated={last ? stamp(last) : ''} state={find} setState={setFind} />
           : tab === 'update' ? <UpdateScreen api={api} books={books} refresh={refresh} onBook={onBook} flash={flash} />

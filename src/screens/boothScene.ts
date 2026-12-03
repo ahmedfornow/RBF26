@@ -63,7 +63,13 @@ function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D)
   return t;
 }
 
-function loadImage(url: string, width: CoverSize): Promise<HTMLImageElement> {
+async function loadImage(url: string, width: CoverSize): Promise<HTMLImageElement> {
+  for (let i = 0; ; i++) {
+    try { return await loadOnce(url, width); } catch (e) { if (i === 2) throw e; await new Promise((r) => setTimeout(r, 900 * (i + 1))); }
+  }
+}
+
+function loadOnce(url: string, width: CoverSize): Promise<HTMLImageElement> {
   return new Promise((ok, no) => {
     const img = new Image();
     img.crossOrigin = coverCors(url) ?? 'anonymous'; // a picture from a host that refuses this falls back to the title

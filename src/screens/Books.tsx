@@ -24,9 +24,16 @@ export function open(no: number, list: Book[] = [], replace = false) {
 }
 
 export function Cover({ book, width }: { book: Book; width: CoverSize }) {
-  const [failed, setFailed] = useState(false);
-  if (!book.cover_url || failed) return <span className="cover blank" aria-hidden="true"><b>{book.title}</b></span>;
-  return <img className="cover" src={coverUrl(book.cover_url, width)} crossOrigin={coverCors(book.cover_url)} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />;
+  // A picture lost to a dropped connection is asked for again before giving up on it.
+  const [miss, setMiss] = useState(0);
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    if (miss < 1 || miss > 2) return;
+    const t = setTimeout(() => setAgain(miss), miss * 1800);
+    return () => clearTimeout(t);
+  }, [miss]);
+  if (!book.cover_url || miss > again) return <span className="cover blank" aria-hidden="true"><b>{book.title}</b></span>;
+  return <img key={again} className="cover" src={coverUrl(book.cover_url, width)} crossOrigin={coverCors(book.cover_url)} alt="" loading="lazy" decoding="async" onError={() => setMiss(again + 1)} />;
 }
 
 /** The title number: always a solid plate, so it is never mistaken for a price. */

@@ -32,6 +32,7 @@ export async function demoApi(): Promise<Api> {
       if (!s.people.some((p) => p.id === username)) throw new Shown('اسم المستخدم أو كلمة المرور غير صحيحة.');
       s.me = username; keep(); return me();
     },
+    onEnded() {},
     async signOut() { s.me = null; keep(); },
     ownPassword: async () => !!localStorage.getItem(`rbf-demo-pw-${s.me}`),
     async changePassword(_u, current) {

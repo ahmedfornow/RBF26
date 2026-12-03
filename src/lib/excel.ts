@@ -105,7 +105,7 @@ export function reviewSheet(sheet: Cell[][], books: Book[], extended = hasPackin
       } else if (c.key === 'cover_url') {
         if (!raw.startsWith('https://')) return bad(`إصدار ${no}: رابط الغلاف لازم يبدأ بـ https://`);
         value = raw;
-      } else value = raw;
+      } else value = c.key === 'description' ? raw : raw.replace(/\s+/g, ' '); // stray double spaces and line breaks
       patch[c.key] = value;
     }
 

@@ -5,6 +5,8 @@ export interface Api {
   me(): Promise<Profile | null>;
   signIn(username: string, password: string): Promise<Profile>;
   signOut(): Promise<void>;
+  /** Called when the server ends the session: an account reset, or a sign-in that ran out. */
+  onEnded(tell: () => void): void;
   /** False until the person replaces the password they were given. */
   ownPassword(): Promise<boolean>;
   changePassword(username: string, current: string, next: string): Promise<void>;
@@ -28,6 +30,7 @@ export interface Api {
 
 /** An error whose message is already fit to show. */
 export class Shown extends Error {}
+export class Ended extends Shown { constructor() { super('انتهت الجلسة. سجّل دخولك من جديد.'); } }
 
 export function say(e: unknown): string {
   if (e instanceof Shown) return e.message;
