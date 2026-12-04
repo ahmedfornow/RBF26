@@ -8,6 +8,8 @@ import type { Book } from './types';
 vi.mock('./screens/boothScene', () => ({ BoothScene: class { attach() {} setBooks() {} tour() {} stopTour() {} level() {} focus() { return true; } go() {} zoom() {} } }));
 const g = globalThis as Record<string, unknown>;
 g.IS_REACT_ACT_ENVIRONMENT = true;
+// The simulated browser has no font loading. It has no Cache storage either, like a browser that blocks it: the site must cope.
+Object.defineProperty(document, 'fonts', { value: { load: async () => [] } });
 
 const book = (no: number, title: string, more: Partial<Book> = {}): Book => ({
   no, title, author: 'كاتب', genre: 'روايات وقصص', kind: null, price: 30, available: true, qty: 2, slot: 'N-T1-01', description: 'وصف', cover_url: null,
@@ -46,7 +48,7 @@ async function start(username: string) {
   await type(0, 'سارة'); await tap('يلا نبدأ'); await settle(100);
 }
 
-beforeEach(() => { errors.length = 0; location.hash = ''; vi.spyOn(console, 'error').mockImplementation((e) => { errors.push(e); }); });
+beforeEach(() => { errors.length = 0; location.hash = ''; vi.spyOn(console, 'error').mockImplementation((...e) => { errors.push(e.map(String).join(' ')); }); });
 afterEach(() => { stop(); document.body.innerHTML = ''; localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
 
 for (const [who, name] of [['sup', 'a supervisor'], ['sel', 'a seller']] as const) {
@@ -73,6 +75,7 @@ for (const [who, name] of [['sup', 'a supervisor'], ['sel', 'a seller']] as cons
       await tap('إضافة كتاب جديد'); expect(page()).toContain('كتاب جديد');
     } else { await tap('اليوم'); await tap('علّمها كمقروءة'); expect(page()).toContain('كل شيء جاهز'); }
     expect(page()).not.toContain('صار خلل');
+    expect(page()).not.toContain('الاتصال ضعيف');
     expect(errors).toEqual([]);
   });
 }

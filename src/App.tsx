@@ -21,7 +21,7 @@ const CACHE = 'rbf-data', FILE = './books.json';
 const readCache = async (): Promise<Book[]> => {
   try { return (await (await caches.open(CACHE)).match(FILE))?.json() ?? []; } catch { return []; }
 };
-const writeCache = (b: Book[]) => { caches?.open(CACHE).then((c) => c.put(FILE, new Response(JSON.stringify(b)))).catch(() => {}); };
+const writeCache = async (b: Book[]) => { try { await (await caches.open(CACHE)).put(FILE, new Response(JSON.stringify(b))); } catch { /* storage blocked or full: the page works without it */ } };
 const newest = (b: Book[]) => b.reduce((m, x) => ((x.updated_at ?? '') > m ? x.updated_at! : m), '');
 
 /** True when a newer version has been published than the one this page is running. */
@@ -79,7 +79,7 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
   const [find, setFind] = useState<SearchState>({ query: '', genre: null });
   const latest = useRef<Book[]>([]);
   const full = useRef(0); // when everything, not only what changed, was last loaded
-  const keep = useCallback((b: Book[]) => { latest.current = b; setBooks(b); writeCache(b); }, []);
+  const keep = useCallback((b: Book[]) => { latest.current = b; setBooks(b); void writeCache(b); }, []);
 
   const flash = useCallback((t: string) => setToast(t), []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 4000); return () => clearTimeout(t); }, [toast]);
@@ -156,7 +156,7 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
 
   async function leave() {
     if (!confirm('تسجيل الخروج من هذا الجهاز؟')) return;
-    await caches?.delete(CACHE).catch(() => {});
+    try { await caches.delete(CACHE); } catch { /* nothing was saved */ }
     await api.signOut().catch(() => {});
     location.hash = '#/';
     setMe(null);
