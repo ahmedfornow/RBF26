@@ -63,6 +63,11 @@ for (const [who, name] of [['sup', 'a supervisor'], ['sel', 'a seller']] as cons
     await type(1, 'old'); await type(2, 'secret1'); await tap('حفظ كلمة المرور'); expect(page()).toContain('تم تغيير كلمة المرور');
 
     await tap('البحث'); expect(page()).toContain('سارة');
+    const theme = () => document.querySelector<HTMLButtonElement>('button.theme')!;
+    const was = theme().getAttribute('aria-label');
+    await act(async () => theme().click());
+    expect(document.documentElement.dataset.theme).toBe('dark'); expect(localStorage.getItem('rbf-theme')).toBe('dark'); expect(theme().getAttribute('aria-label')).not.toBe(was);
+    await act(async () => theme().click()); expect(document.documentElement.dataset.theme).toBe('light');
     await type(0, 'الأول'); await settle(); expect(page()).toContain('النتائج: 1');
     for (const no of [1, 2]) { await act(async () => { location.hash = `#/book/${no}`; window.dispatchEvent(new Event('hashchange')); }); await settle(); expect(page()).toContain('وين تلقاه'); }
     await act(async () => { location.hash = '#/'; window.dispatchEvent(new Event('hashchange')); }); await settle();

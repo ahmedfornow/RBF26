@@ -16,8 +16,8 @@ export function shelve(books: Book[]): Promise<void> {
   // Titles and numbers are drawn on canvases, which do not wait for the font by themselves.
   const draw = () => { if (built === now) booth().setBooks(books); };
   ready = Promise.all([
-    document.fonts.load("700 20px 'IBM Plex Sans Arabic'", 'نفد 1'),
-    document.fonts.load("600 20px 'IBM Plex Sans Arabic'", 'كتاب 1'),
+    document.fonts.load("700 20px 'Readex Pro Variable'", 'نفد 1'),
+    document.fonts.load("600 20px 'Readex Pro Variable'", 'كتاب 1'),
   ]).then(draw, draw);
   return ready;
 }

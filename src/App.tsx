@@ -4,6 +4,7 @@ import { stamp } from './lib/day';
 import { BookScreen, SearchScreen, place, type SearchState } from './screens/Books';
 import { Login, Welcome } from './screens/Enter';
 import { Broken, Guard } from './screens/Guard';
+import { Icon, ThemeButton } from './screens/Icons';
 import { Logo } from './screens/Logo';
 import { PasswordScreen } from './screens/Password';
 import { AssignScreen, TodayScreen, loadDay, pending, type Day } from './screens/Tasks';
@@ -179,10 +180,11 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
   const last = newest(books);
 
   return (
-    <div className={tab === 'booth' && !bookNo ? 'app full' : tab === 'update' && !bookNo ? 'app wider' : 'app'}>
+    <div className={tab === 'booth' && !bookNo ? 'app full' : tab === 'update' && !bookNo ? 'app wider' : tab === 'search' && !bookNo ? 'app home' : 'app'}>
       <header className="bar">
         <span className="brand"><Logo /><b dir="ltr">A60</b></span>
-        <button onClick={() => setProfile(true)}>{me.display_name}</button>
+        <ThemeButton />
+        <button className="me" onClick={() => setProfile(true)}>{me.display_name}</button>
         <button onClick={leave}>خروج</button>
       </header>
       {stale && <p className="offline new" role="status">نزلت نسخة أحدث من الموقع. <button className="link" onClick={() => location.reload()}>حدّث الآن</button></p>}
@@ -204,7 +206,7 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
       {toast && <p className="toast" role="status">{toast}</p>}
       <nav className="tabs">
         {tabs.map(([t, label]) => (
-          <button key={t} aria-current={tab === t && !bookNo ? 'page' : undefined} onClick={() => go(t)}>{label}{t === 'today' && unread > 0 && <i>{unread}</i>}</button>
+          <button key={t} aria-current={tab === t && !bookNo ? 'page' : undefined} onClick={() => go(t)}><Icon name={t} />{label}{t === 'today' && unread > 0 && <i>{unread}</i>}</button>
         ))}
       </nav>
     </div>

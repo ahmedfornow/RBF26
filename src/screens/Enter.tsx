@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { say, type Api } from '../data/api';
 import { GENRES, type Profile } from '../types';
+import { ThemeButton } from './Icons';
 import { Logo } from './Logo';
 
 const latin = (v: string) => v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).trim();
@@ -19,6 +20,7 @@ export function Login({ api, onDone }: { api: Api; onDone: (p: Profile) => void 
   return (
     <main className="enter door">
       <header>
+        <ThemeButton />
         <Logo className="enter-logo" />
         <h1>جناح <b dir="ltr">A60</b></h1>
         <p>معرض الرياض الدولي للكتاب 2026</p>

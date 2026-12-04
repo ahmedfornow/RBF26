@@ -1,11 +1,7 @@
-import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-700.css';
-import '@fontsource/ibm-plex-sans-arabic/latin-400.css';
-import '@fontsource/ibm-plex-sans-arabic/latin-600.css';
-import '@fontsource/ibm-plex-sans-arabic/latin-700.css';
+import '@fontsource-variable/readex-pro/wght.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { followPhone } from './lib/theme';
 import { Broken, Guard } from './screens/Guard';
 import './style.css';
 
@@ -17,6 +13,7 @@ addEventListener('vite:preloadError', (e) => {
   location.reload();
 });
 
+followPhone();
 createRoot(document.getElementById('root')!).render(<Guard fallback={<Broken />}><App /></Guard>);
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {});

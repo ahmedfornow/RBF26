@@ -3,13 +3,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { BOOK, SHELF_Y, SIDES, TABLE, add, mul, place, type Placement, type V3 } from '../lib/booth3d';
 import { coverCors, coverUrl, type CoverSize } from '../lib/cover';
 import { drawLogo } from '../lib/logo';
+import { isDark, onTheme } from '../lib/theme';
 import { parseSlot, type Zone } from '../lib/slot';
 import type { Book } from '../types';
 
 export type View = 'all' | 'N' | 'F' | 'R' | 'W' | 'top';
 
 const ZONE: Record<Zone, string> = { N: '#0f7a70', F: '#2f5f9e', R: '#98641a', W: '#76558f' };
-const FONT = "'IBM Plex Sans Arabic', sans-serif";
+const FONT = "'Readex Pro Variable', sans-serif";
 const CELL = { w: 128, h: 186 }, COLS = 12, ROWS = 8, PER = COLS * ROWS;
 const vec = (v: V3) => new THREE.Vector3(...v);
 
@@ -112,16 +113,17 @@ export class BoothScene {
   private onPick: (no: number | null) => void = () => {};
   private onProgress: (done: number, total: number) => void = () => {};
   private progress: [number, number] = [0, 1];
+  private sky = new THREE.HemisphereLight('#ffffff', '#b7aa97', 2.4);
+  private sun = new THREE.DirectionalLight('#fff3df', 1.5);
+  private ground = new THREE.MeshLambertMaterial();
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor() {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    this.scene.background = new THREE.Color('#dfe7e5');
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#b7aa97', 2.4), this.booksGroup, this.pillar);
-    const sun = new THREE.DirectionalLight('#fff3df', 1.5);
-    sun.position.set(3, 8, 7);
-    this.scene.add(sun);
+    this.scene.add(this.sky, this.booksGroup, this.pillar);
+    this.sun.position.set(3, 8, 7);
+    this.scene.add(this.sun);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     Object.assign(this.controls, { enableDamping: !this.calm, dampingFactor: 0.12, minDistance: 0.3, maxDistance: 24, maxPolarAngle: 1.54, zoomToCursor: true, rotateSpeed: 0.7, zoomSpeed: 1.3 });
@@ -134,6 +136,8 @@ export class BoothScene {
     this.scene.add(this.ring);
     this.buildPin();
     this.build();
+    this.light();
+    onTheme(this.light);
 
     const el = this.renderer.domElement;
     el.addEventListener('pointerdown', this.press);
@@ -491,6 +495,16 @@ export class BoothScene {
     this.pin.position.copy(vec(add(it.at.centre, mul(it.at.normal, 0.02)))).add(new THREE.Vector3(0, hop * size, 0));
   }
 
+  /** In the dark theme the hall goes dark around the booth; the books stay lit so covers remain readable. */
+  private light = () => {
+    const dark = isDark();
+    this.scene.background = new THREE.Color(dark ? '#101b1c' : '#dfe7e5');
+    this.ground.color.set(dark ? '#26383a' : '#cdd6d3');
+    this.sky.intensity = dark ? 1.7 : 2.4;
+    this.sun.intensity = dark ? 1.25 : 1.5;
+    this.ask();
+  };
+
   private build() {
     const mat = (color: string) => new THREE.MeshLambertMaterial({ color });
     const wood = mat('#b98a54'), dark = mat('#2c3231'), teal = mat('#3d9c8f'), base = mat('#6d6668'), white = mat('#f3f1ec');
@@ -510,7 +524,7 @@ export class BoothScene {
     };
 
     // Floor, plinth, carpet
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat('#cdd6d3'));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), this.ground);
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.06;
     this.scene.add(ground);
     box(-3.06, 3.06, -0.05, 0, -3.06, 3.06, base);
