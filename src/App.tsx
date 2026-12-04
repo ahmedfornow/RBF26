@@ -162,6 +162,10 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
     setMe(null);
   }
 
+  // Hidden books are out of search, suggestions and the 3D booth for everyone; supervisors reach them in «الإدارة».
+  const onSite = useMemo(() => books.filter(shown), [books]);
+
+  // No hooks below this line: the screens here return early.
   if (password) return <PasswordScreen api={api} me={me} first={password === 'first'}
     onDone={() => { setPassword(''); setProfile(false); flash('تم تغيير كلمة المرور'); }}
     onSkip={() => { if (password === 'first') later.setItem(`rbf-pw-${me.id}`, '1'); setPassword(''); }} />;
@@ -173,8 +177,6 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
   const show3d = (no: number) => { setFocus({ no }); go('booth'); };
   const tabs: [Tab, string][] = sup ? [['search', 'البحث'], ['booth', '3D Booth'], ['today', 'الملاحظات'], ['update', 'الإدارة']] : [['search', 'البحث'], ['booth', '3D Booth'], ['today', 'اليوم']];
   const last = newest(books);
-  // Hidden books are out of search, suggestions and the 3D booth for everyone; supervisors reach them in «الإدارة».
-  const onSite = useMemo(() => books.filter(shown), [books]);
 
   return (
     <div className={tab === 'booth' && !bookNo ? 'app full' : tab === 'update' && !bookNo ? 'app wider' : 'app'}>
