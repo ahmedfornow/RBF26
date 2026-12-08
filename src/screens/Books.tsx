@@ -246,7 +246,7 @@ export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
         </div>
       )}
 
-      {slot ? <Where book={book} slot={slot} books={books} show3d={show3d} /> : <p className="where none">مكان الكتاب غير مسجّل. اسأل المشرف.</p>}
+      {slot ? <Where book={book} slot={slot} books={books} show3d={show3d} /> : <p className="where none">{book.available ? 'مكان الكتاب غير مسجّل. اسأل المشرف.' : 'الكتاب نفد وليس له مكان في الجناح.'}</p>}
 
       <section>
         <h2>عن الكتاب</h2>
