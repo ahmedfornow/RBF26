@@ -1,20 +1,22 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { BOOK, SHELF_Y, SIDES, TABLE, add, mul, place, type Placement, type V3 } from '../lib/booth3d';
+import { BOOK, CABINET, SHELF_Y, SIDES, TABLE, WALL3D, add, cabinetX, mul, place, wallShelf, type Placement, type V3 } from '../lib/booth3d';
 import { coverCors, coverUrl, type CoverSize } from '../lib/cover';
 import { drawLogo } from '../lib/logo';
 import { isDark, onTheme } from '../lib/theme';
-import { parseSlot, type Zone } from '../lib/slot';
+import { WALL, onShelf, parseSlot, type Slot, type Zone } from '../lib/slot';
 import type { Book } from '../types';
 
 export type View = 'all' | 'N' | 'F' | 'R' | 'W' | 'top';
 
-const ZONE: Record<Zone, string> = { N: '#0f7a70', F: '#2f5f9e', R: '#98641a', W: '#76558f' };
+/** The places the 3D booth shows: every zone but the stock boxes. */
+type Shelf = Exclude<Zone, 'S'>;
+const ZONE: Record<Shelf, string> = { N: '#0f7a70', F: '#2f5f9e', R: '#98641a', W: '#76558f' };
 const FONT = "'Readex Pro Variable', sans-serif";
 const CELL = { w: 128, h: 186 }, COLS = 12, ROWS = 8, PER = COLS * ROWS;
 const vec = (v: V3) => new THREE.Vector3(...v);
 
-interface Item { book: Book; zone: Zone; at: Placement; page: number; i: number }
+interface Item { book: Book; zone: Shelf; at: Placement; page: number; i: number }
 interface Page { ctx: CanvasRenderingContext2D; texture: THREE.CanvasTexture; bodies: THREE.InstancedMesh; first: number; dirty: boolean }
 
 /** The cover as the atlas shows it: the picture with the title number under it, in the zone's colour. */
@@ -183,9 +185,9 @@ export class BoothScene {
   setBooks(books: Book[]) {
     this.clearBooks();
     const gen = ++this.generation;
-    this.items = books.map((book) => ({ book, slot: parseSlot(book.slot) })).filter((b) => b.slot)
-      .sort((a, b) => a.slot!.code.localeCompare(b.slot!.code))
-      .map(({ book, slot }, n) => ({ book, zone: slot!.zone, at: place(slot!), page: Math.floor(n / PER), i: n % PER }));
+    this.items = books.flatMap((book) => { const slot = parseSlot(book.slot); return onShelf(slot) ? [{ book, slot }] : [] as { book: Book; slot: Slot }[]; })
+      .sort((a, b) => a.slot.code.localeCompare(b.slot.code))
+      .map(({ book, slot }, n) => ({ book, zone: slot.zone as Shelf, at: place(slot), page: Math.floor(n / PER), i: n % PER }));
     this.byNo = new Map(this.items.map((it) => [it.book.no, it]));
 
     const box = new THREE.BoxGeometry(BOOK.w, BOOK.h, 1);
@@ -320,7 +322,7 @@ export class BoothScene {
       N: { at: [-2.65, 0.45, -0.5], from: [-1, 1, 0], w: 4.4, h: 1.9, along: SIDES.N.right },
       F: { at: [0, 0.45, 2.65], from: [0, 1, 1], w: 4.9, h: 1.9, along: SIDES.F.right },
       R: { at: [2.65, 0.45, 0.5], from: [1, 1, 0], w: 3.8, h: 1.9, along: SIDES.R.right },
-      W: { at: [0, 1.65, -2.8], from: [0, 0.12, 1], w: 5.9, h: 3.4, along: [1, 0, 0] },
+      W: { at: [0, 1.55, -2.8], from: [0, 0.12, 1], w: 6.3, h: 3.1, along: [1, 0, 0] },
       top: { at: [0, 0, 0], from: [0, 1, 0.001], w: 6.3, h: 6.3 },
     };
     const v = from ? { ...V[view], from } : V[view], tan = Math.tan((this.camera.fov * Math.PI) / 360);
@@ -359,7 +361,7 @@ export class BoothScene {
   level(no: number, step: 1 | 2 | 3, ms: number) {
     const it = this.byNo.get(no);
     if (!it) return;
-    const from: Record<Zone, V3> = { N: [-0.9, 0.75, 0.5], F: [0.2, 0.62, 1], R: [0.9, 0.75, 0.5], W: [0.22, 0.4, 1] };
+    const from: Record<Shelf, V3> = { N: [-0.9, 0.75, 0.5], F: [0.2, 0.62, 1], R: [0.9, 0.75, 0.5], W: [0.22, 0.4, 1] };
     if (step === 1) this.go('all', ms === 0, from[it.zone]);
     else {
       const flat = it.at.normal[1] > 0.9;
@@ -534,9 +536,11 @@ export class BoothScene {
     box(-1.1, -0.5, 0.02, 0.42, 0.2, 0.95, white); box(0.65, 1.25, 0.02, 0.42, 0.2, 0.95, white);
     box(-0.25, 0.37, 0.02, 0.3, 0.3, 0.8, mat('#b8c4c2'));
 
-    // Back wall: wood, nine shelves, teal header
-    box(-3, 3, 0, 2.92, -3.06, -3, wood);
-    box(-3, -2.86, 0, 2.95, -3.06, -2.62, wood); box(2.86, 3, 0, 2.95, -3.06, -2.62, wood);
+    // Back wall as built: four cabinets between thick end posts, a double board with a thin gap between two cabinets,
+    // five book rows. The big top shelf carries each cabinet's subject instead of books; the floor row stays empty.
+    const wl = WALL3D, inside = mat('#a37848');
+    box(wl.x0, wl.x1, 0, 2.92, -3.06, wl.back, inside);
+    box(wl.x0, wl.x0 + wl.post, 0, 2.95, wl.back, wl.front, wood); box(wl.x1 - wl.post, wl.x1, 0, 2.95, wl.back, wl.front, wood);
     const top = new THREE.Shape();
     top.moveTo(-3, 2.9); top.lineTo(3, 2.9); top.lineTo(3, 3.5); top.quadraticCurveTo(3, 3.9, 2.6, 3.9); top.lineTo(-2.6, 3.9); top.quadraticCurveTo(-3, 3.9, -3, 3.5);
     const head = new THREE.Mesh(new THREE.ExtrudeGeometry(top, { depth: 0.44, bevelEnabled: false }), [teal, wood]);
@@ -547,11 +551,28 @@ export class BoothScene {
       c.fillStyle = '#fff';
       c.font = `600 ${H * 0.26}px ${FONT}`; c.fillText('نؤمن بالكلمة', W * 0.17, H * 0.5);
     }, [0, 3.38, -2.612], [0, 0, 0]);
-    for (let r = 1; r <= 9; r++) {
-      const y = SHELF_Y.W(r);
-      box(-2.86, 2.86, y - 0.022, y, -3, -2.66, wood);
-      // Where the atlas keeps slots clear the table stands in front; the row number goes on the side post.
-      sign(0.12, 0.16, 400, label(String(r), '#fff', 0.8), [-2.93, y + 0.1, -2.612], [0, 0, 0]);
+    for (let n = 1; n <= WALL.cabinets; n++) {
+      const x0 = cabinetX(n), x1 = x0 + CABINET;
+      if (n > 1) { box(x0 - wl.joint, x0 - wl.joint + 0.025, 0, wl.top, wl.back, wl.front, wood); box(x0 - 0.025, x0, 0, wl.top, wl.back, wl.front, wood); }
+      for (const y of [...wl.boards, wl.top]) box(x0, x1, y - 0.022, y, wl.back, wl.front - 0.012, wood);
+      box(x0, x1, wl.top, 2.92, wl.back, wl.front, wood);
+      box(x0, x1, 0, wl.boards[0] - 0.022, wl.front - 0.03, wl.front, wood);
+      // The subject sign on the big top shelf, its number in a disc on the right where an Arabic reader starts.
+      sign(CABINET * 0.88, 0.34, 400, (c, w, h) => {
+        c.fillStyle = '#0b5f57'; c.beginPath(); c.roundRect(0, 0, w, h, h * 0.14); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(w - h * 0.52, h / 2, h * 0.32, 0, Math.PI * 2); c.fill();
+        c.font = `700 ${h * 0.4}px ${FONT}`; c.fillText(WALL.names[n - 1], (w - h) / 2, h * 0.54, w - h * 1.25);
+        c.fillStyle = '#0b5f57'; c.fillText(String(n), w - h * 0.52, h * 0.55);
+      }, [(x0 + x1) / 2, wl.boards[6] + 0.03 + 0.17, wl.front - 0.05], [0, 0, 0]);
+    }
+    // Row numbers on both end posts: the left counter hides the left post's lowest number.
+    for (let r = 1; r <= WALL.rows; r++) {
+      for (const x of [wl.x0 + wl.post / 2, wl.x1 - wl.post / 2]) {
+        sign(0.07, 0.1, 600, (c, w, h) => {
+          c.fillStyle = '#2c3231'; c.beginPath(); c.roundRect(0, 0, w, h, w * 0.18); c.fill();
+          c.fillStyle = '#fff'; c.font = `700 ${h * 0.62}px ${FONT}`; c.fillText(String(r), w / 2, h * 0.54);
+        }, [x, wallShelf(r) + 0.12, wl.front + 0.002], [0, 0, 0]);
+      }
     }
 
     // The three counters, each drawn in its visitor's own frame

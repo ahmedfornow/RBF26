@@ -3,7 +3,7 @@ import { say, type Api } from '../data/api';
 import { coverCors, coverUrl, type CoverSize } from '../lib/cover';
 import { dayName, greeting, today } from '../lib/day';
 import { buildIndex, search, similar } from '../lib/search';
-import { describeSlot, neighbourCodes, parseSlot, type Slot } from '../lib/slot';
+import { WALL, describeSlot, neighbourCodes, parseSlot, type Slot } from '../lib/slot';
 import { GENRES, type Book, type Profile } from '../types';
 import { BoothMap, ShelfView } from './BoothMap';
 import { Editor } from './Editor';
@@ -165,6 +165,17 @@ function Where({ book, slot, books, show3d }: { book: Book; slot: Slot; books: B
   );
 }
 
+/** A title kept in a stock box: still for sale, fetched when someone asks for it. */
+function Stock({ slot, gone }: { slot: Slot; gone: boolean }) {
+  const box = <><b>صندوق المخزون {slot.unit}</b> ({WALL.names[slot.unit - 1]})</>;
+  return (
+    <section className="where z-S">
+      <div className="where-head"><h2>وين تلقاه</h2><span className="slot big" dir="ltr">{slot.code}</span></div>
+      <p className="stock">{gone ? <>ما هو معروض على الرفوف، ومكانه {box}، لكن نسخه نفدت.</> : <>ما هو معروض على الرفوف. نسخه في {box}، السطر {slot.col} في قائمة الصندوق.</>}</p>
+    </section>
+  );
+}
+
 export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
   no: number; books: Book[]; me: Profile; api: Api; onBook: (b: Book) => void; flash: (t: string) => void; show3d: (no: number) => void;
 }) {
@@ -246,7 +257,7 @@ export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
         </div>
       )}
 
-      {slot ? <Where book={book} slot={slot} books={books} show3d={show3d} /> : <p className="where none">{book.available ? 'مكان الكتاب غير مسجّل. اسأل المشرف.' : 'الكتاب نفد وليس له مكان في الجناح.'}</p>}
+      {slot?.zone === 'S' ? <Stock slot={slot} gone={!book.available} /> : slot ? <Where book={book} slot={slot} books={books} show3d={show3d} /> : <p className="where none">{book.available ? 'مكان الكتاب غير مسجّل. اسأل المشرف.' : 'الكتاب نفد وليس له مكان في الجناح.'}</p>}
 
       <section>
         <h2>عن الكتاب</h2>

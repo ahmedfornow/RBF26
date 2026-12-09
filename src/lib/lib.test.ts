@@ -5,14 +5,14 @@ import { BOOK, place, type V3 } from './booth3d';
 import { today } from './day';
 import { matchFile, reviewSheet } from './excel';
 import { buildIndex, search, similar } from './search';
-import { describeSlot, neighbourCodes, parseSlot } from './slot';
+import { describeSlot, neighbourCodes, onShelf, parseSlot } from './slot';
 
 const book = (no: number, title: string, more: Partial<Book> = {}): Book => ({
   no, title, author: null, genre: null, kind: null, price: null, available: true, qty: null, slot: null, description: null,
   cover_url: null, isbn: null, pages: null, year: null, publisher: null, tk: null, ...more,
 });
 const books = [
-  book(1, 'حبيبتي بكماء', { author: 'محمد السالم', genre: 'روايات وقصص', isbn: '9786030229390', price: 32, slot: 'W-R1-17' }),
+  book(1, 'حبيبتي بكماء', { author: 'محمد السالم', genre: 'روايات وقصص', isbn: '9786030229390', price: 32, slot: 'W1-R2-08' }),
   book(3, 'شغفها حبًّا', { author: 'محمد السالم', genre: 'روايات وقصص' }),
   book(614, 'الجرباء', { genre: 'روايات وقصص', slot: 'N-T1-01' }),
   book(61, 'قصص وأساطير', { genre: 'روايات وقصص', available: false }),
@@ -51,12 +51,24 @@ test('slots', () => {
   expect(parseSlot('F-T1-23')).toBeNull();
   expect(parseSlot('W-T1-01')).toBeNull();
   expect(parseSlot('N-L3-01')).toBeNull();
-  expect(neighbourCodes(parseSlot('W-R1-35')!)).toEqual(['W-R1-34']);
+  expect(parseSlot('W-R1-17')).toBeNull(); // the nine-row wall of the deck is gone
+  expect(parseSlot('W2-R4-10')).toBeNull(); // nine books a shelf
+  expect(parseSlot('W2-R5-06')).toBeNull(); // the half row holds five
+  expect(parseSlot('W5-R1-01')).toBeNull();
+  expect(describeSlot(parseSlot('W2-R3-05')!)).toEqual({ place: 'الجدار الخلفي · الخزانة 2 من اليسار', row: 'الصف الثالث تحت الرف الكبير', col: 'الكتاب 5 من يسار الخزانة' });
+  expect(describeSlot(parseSlot('W1-R5-02')!).col).toBe('الكتاب 2 من اليسار في نصف الصف');
+  expect(neighbourCodes(parseSlot('W1-R1-09')!)).toEqual(['W1-R1-08']); // a cabinet ends at its side board
+  expect(neighbourCodes(parseSlot('W3-R5-05')!)).toEqual(['W3-R5-04']);
+  expect(parseSlot('S2-07')).toMatchObject({ zone: 'S', unit: 2, col: 7 });
+  expect(onShelf(parseSlot('S2-07'))).toBe(false);
+  expect(neighbourCodes(parseSlot('S2-07')!)).toEqual([]);
 });
 
 test('3D: every slot has its own spot inside the booth, as the atlas draws it', () => {
-  const codes = Object.entries({ 'N-T': [3, 26], 'F-T': [3, 22], 'R-T': [3, 22], 'N-L': [2, 26], 'F-L': [2, 28], 'R-L': [2, 22], 'W-R': [9, 35] })
-    .flatMap(([k, [rows, cols]]) => Array.from({ length: rows * cols }, (_, i) => `${k}${Math.floor(i / cols) + 1}-${String((i % cols) + 1).padStart(2, '0')}`));
+  const codes = Object.entries({ 'N-T': [3, 26], 'F-T': [3, 22], 'R-T': [3, 22], 'N-L': [2, 26], 'F-L': [2, 28], 'R-L': [2, 22] })
+    .flatMap(([k, [rows, cols]]) => Array.from({ length: rows * cols }, (_, i) => `${k}${Math.floor(i / cols) + 1}-${String((i % cols) + 1).padStart(2, '0')}`))
+    .concat([1, 2, 3, 4].flatMap((c) => [1, 2, 3, 4, 5].flatMap((r) => Array.from({ length: r === 5 ? 5 : 9 }, (_, i) => `W${c}-R${r}-0${i + 1}`))));
+  expect(codes.every((c) => parseSlot(c))).toBe(true);
   const all = codes.map((c) => place(parseSlot(c)!));
   const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   for (const [i, p] of all.entries()) {
@@ -70,7 +82,10 @@ test('3D: every slot has its own spot inside the booth, as the atlas draws it', 
   expect(at('R-T1-01')[2]).toBeGreaterThan(at('R-T1-22')[2]); // R starts at the front
   expect(at('F-T1-01')[0]).toBeLessThan(at('F-T1-22')[0]);
   expect(at('F-T1-12')[0] - at('F-T1-11')[0]).toBeGreaterThan(0.8 + BOOK.w); // signing space stays clear
-  expect(at('W-R1-01')[1]).toBeGreaterThan(at('W-R9-01')[1]);
+  expect(at('W1-R1-01')[1]).toBeGreaterThan(at('W1-R5-01')[1]); // R1 is the top book row
+  expect(at('W1-R5-01')[0] - BOOK.w / 2).toBeGreaterThan(-2.3); // cabinet 1's half row clears the left counter
+  expect(at('W2-R1-01')[0] - at('W1-R1-09')[0]).toBeGreaterThan(at('W1-R1-02')[0] - at('W1-R1-01')[0] + 0.05); // the double board between cabinets
+  expect(at('W2-R5-03')[0]).toBeCloseTo(at('W2-R1-05')[0]); // a half row sits in the middle of its cabinet
 });
 
 test('the day ends at 02:00 in Riyadh', () => {
@@ -83,7 +98,7 @@ describe('Excel review', () => {
   const head = ['رقم الإصدار', 'اسم الكتاب', 'السعر', 'التوفر', 'الكمية', 'الخانة'];
   const run = (...rows: unknown[][]) => reviewSheet([head, ...rows], books);
   test('only differences count, and empty cells erase nothing', () => {
-    expect(run([1, 'حبيبتي بكماء', 32, 'متوفر', null, 'W-R1-17']).changes).toEqual([]);
+    expect(run([1, 'حبيبتي بكماء', 32, 'متوفر', null, 'W1-R2-08']).changes).toEqual([]);
     expect(run([1, null, null, null, null, null]).changes).toEqual([]);
     expect(run([1, null, '٢٥', null, null, null]).changes[0].patch).toEqual({ price: 25 });
   });
@@ -107,21 +122,32 @@ describe('Excel review', () => {
 const PACKING_LIST = readdirSync('..', { withFileTypes: true }).some((d) => d.name === 'RBF26')
   ? readdirSync('../RBF26').find((f) => f.endsWith('.xlsx') && !f.startsWith('~') && f.normalize('NFC').includes('كشف_تعبئة')) : undefined;
 const TEMPLATE = '../RBF26/قالب_تحديث_الكتب.xlsx';
-test.skipIf(!existsSync(TEMPLATE))('the real template loads: 648 books, no problems, every slot valid', async () => {
+/** The template predates the wall as built: an upload refuses its nine-row wall codes, so they are left out here. */
+async function template() {
   const { default: read } = await import('read-excel-file/node');
-  const data = (await read(readFileSync(TEMPLATE))).find((s) => s.sheet === 'الكتب')!.data;
+  const raw = (await read(readFileSync(TEMPLATE))).find((s) => s.sheet === 'الكتب')!.data;
+  const at = raw[0].indexOf('الخانة');
+  return { raw, data: raw.map((r, i) => (i && /^W-R/.test(String(r[at] ?? '')) ? r.map((v, j) => (j === at ? null : v)) : r)) };
+}
+
+test.skipIf(!existsSync(TEMPLATE))('the real template loads: 648 books, no problems but its old wall codes', async () => {
+  const { raw, data } = await template();
+  const old = reviewSheet(raw, []).problems;
+  expect(old.length).toBeGreaterThan(200);
+  expect(old.every((p) => p.text.includes('«W-R'))).toBe(true);
   const first = reviewSheet(data, []);
   expect(first.problems).toEqual([]);
   expect(first.changes).toHaveLength(648);
   const loaded = first.changes.map((c) => book(c.no, c.title, c.patch as Partial<Book>));
   expect(reviewSheet(data, loaded).changes).toEqual([]);
-  expect(new Set(loaded.map((b) => b.slot)).size).toBe(648);
+  const slots = loaded.map((b) => b.slot).filter(Boolean);
+  expect(new Set(slots).size).toBe(slots.length);
   expect(search(buildIndex(loaded), 'الجرباء')[0].no).toBe(614);
 });
 
 test.skipIf(!PACKING_LIST || !existsSync(TEMPLATE))('the real packing list loads as it was sent', async () => {
   const { default: read } = await import('read-excel-file/node');
-  const base = reviewSheet((await read(readFileSync(TEMPLATE))).find((s) => s.sheet === 'الكتب')!.data, [])
+  const base = reviewSheet((await template()).data, [])
     .changes.map((c) => ({ ...book(c.no, c.title), ...c.patch, listed: true }) as Book);
   const r = reviewSheet((await read(readFileSync(`../RBF26/${PACKING_LIST}`)))[0].data, base);
   expect([r.packing, r.problems, r.rows, r.absent.length]).toEqual([true, [], 637, 11]);

@@ -1,4 +1,4 @@
-import { ZONES, type Slot, type Zone } from '../lib/slot';
+import { COLS, WALL, wallPlace, type Slot, type Zone } from '../lib/slot';
 
 /** Plan of booth A60 drawn as in the atlas: wall at the top, visitors' aisle at the bottom. */
 const T = 66; // table depth
@@ -11,8 +11,11 @@ const AREA = {
 const SIGN = 74;
 
 function cell(s: Slot) {
-  const n = ZONES[s.zone].cols[s.level];
-  if (s.zone === 'W') return { x: X0 + ((s.col - 1) * (X1 - X0)) / n, y: 14, w: (X1 - X0) / n, h: 24 };
+  if (s.zone === 'W' || s.zone === 'S') {
+    const n = WALL.cabinets * WALL.places, i = (s.unit - 1) * WALL.places + (s.zone === 'W' ? wallPlace(s) : 1) - 1;
+    return { x: X0 + (i * (X1 - X0)) / n, y: 14, w: (X1 - X0) / n, h: 24 };
+  }
+  const n = COLS[s.zone][s.level as 'T' | 'L'];
   const a = AREA[s.zone];
   const d = T / 3;
   const shelf = s.level === 'L';
@@ -32,6 +35,7 @@ export function BoothMap({ slot }: { slot: Slot }) {
   const c = cell(slot);
   const cx = c.x + c.w / 2, cy = c.y + c.h / 2;
   const on = (z: Zone) => (slot.zone === z ? `zone z-${z} on` : 'zone');
+  if (slot.zone === 'S') return null;
   const mid = (a: { x: number; y: number; w: number; h: number }) => ({ x: a.x + a.w / 2, y: a.y + a.h / 2 });
   const n = mid(AREA.N), r = mid(AREA.R);
   return (
@@ -60,10 +64,10 @@ export function BoothMap({ slot }: { slot: Slot }) {
 
 /** Wall and lower shelves seen from the front, where the plan alone cannot show the height. */
 export function ShelfView({ slot }: { slot: Slot }) {
-  if (slot.level === 'T') return null;
-  const cols = ZONES[slot.zone].cols[slot.level];
-  const rows = slot.level === 'R' ? 9 : 2;
-  const w = 560 / cols, h = slot.level === 'R' ? 36 : 44;
+  if (slot.level === 'T' || slot.zone === 'S') return null;
+  if (slot.zone === 'W') return <WallView slot={slot} />;
+  const cols = COLS[slot.zone][slot.level as 'L'];
+  const rows = 2, w = 560 / cols, h = 44;
   return (
     <figure className="map shelf">
       <svg viewBox={`0 0 600 ${rows * h + 44}`} role="img" aria-label="منظر الرفوف من الأمام">
@@ -78,7 +82,42 @@ export function ShelfView({ slot }: { slot: Slot }) {
         </g>
         <text x={30 + w / 2 + 4} y={rows * h + 32}>1</text>
         <text x={590 - w / 2 - 4} y={rows * h + 32}>{cols}</text>
-        <text x={310} y={rows * h + 32}>{slot.zone === 'W' ? 'وأنت داخل الجناح وتشوف الجدار' : 'وأنت واقف مكان الزائر'}</text>
+        <text x={310} y={rows * h + 32}>وأنت واقف مكان الزائر</text>
+      </svg>
+    </figure>
+  );
+}
+
+/** The back wall as built: four cabinets, the big top shelf with each one's subject, five rows, the unused floor row. */
+function WallView({ slot }: { slot: Slot }) {
+  const gap = 12, cw = (560 - (WALL.cabinets - 1) * gap) / WALL.cabinets, pw = cw / WALL.places;
+  const head = 34, h = 36, foot = 16;
+  const x = (c: number, p = 1) => 30 + (c - 1) * (cw + gap) + (p - 1) * pw;
+  const y = (r: number) => head + (r - 1) * h;
+  const bottom = y(WALL.rows + 1) + foot;
+  return (
+    <figure className="map shelf">
+      <svg viewBox={`0 0 600 ${bottom + 40}`} role="img" aria-label={`الجدار من الأمام: الخزانة ${slot.unit}، الصف ${slot.row}`}>
+        {Array.from({ length: WALL.cabinets }, (_, i) => {
+          const c = i + 1, mine = c === slot.unit;
+          return (
+            <g key={c}>
+              <rect className="fixed" x={x(c)} y={3} width={cw} height={head - 7} rx={3} />
+              <text className="fixed-t cab" x={x(c) + cw / 2} y={head / 2 + 4}>{c}</text>
+              {Array.from({ length: WALL.rows }, (_, j) => {
+                const r = j + 1, half = r === WALL.rows;
+                return <rect key={r} className={mine && r === slot.row ? 'zone z-W on' : 'zone'}
+                  x={half ? x(c, WALL.halfAt[i]) : x(c)} y={y(r) + 3} width={half ? pw * WALL.half : cw} height={h - 5} />;
+              })}
+              <rect className="unused" x={x(c)} y={y(WALL.rows + 1) + 3} width={cw} height={foot} />
+            </g>
+          );
+        })}
+        {Array.from({ length: WALL.rows }, (_, j) => <text key={j} x={15} y={y(j + 1) + h / 2 + 8}>{j + 1}</text>)}
+        <g className="pin z-W">
+          <rect x={x(slot.unit, wallPlace(slot))} y={y(slot.row) + 1} width={pw} height={h - 1} rx={2} />
+        </g>
+        <text x={300} y={bottom + 28}>وأنت واقف أمام الجدار · فوق: الرف الكبير بلا كتب</text>
       </svg>
     </figure>
   );

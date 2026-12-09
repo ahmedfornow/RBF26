@@ -19,7 +19,7 @@ create table public.books (
   price       numeric(8, 2) check (price >= 0),
   available   boolean not null default true,
   qty         integer check (qty >= 0),
-  slot        text check (slot ~ '^([NFR]-(T[1-3]|L[12])|W-R[1-9])-[0-9]{2}$'),
+  slot        text check (slot ~ '^([NFR]-(T[1-3]|L[12])-[0-9]{2}|W[1-4]-R[1-5]-0[1-9]|S[1-4]-[0-9]{2})$'),
   description text,
   cover_url   text check (cover_url ~ '^https://'),
   isbn        text,

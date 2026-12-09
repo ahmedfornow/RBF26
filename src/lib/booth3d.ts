@@ -1,4 +1,4 @@
-import type { Slot } from './slot';
+import { WALL, wallPlace, type Slot } from './slot';
 
 /** Booth A60 to scale, in metres. x: left to right seen from the aisle. y: up. z: towards the aisle. The centre of the floor is 0,0,0.
  *  Sizes come from the atlas (slots, shelves, 14.8 x 21.5 cm books) and the contractor's drawing (walls, counters). */
@@ -8,7 +8,17 @@ export interface Placement { centre: V3; right: V3; up: V3; normal: V3; thick: n
 export const BOOK = { w: 0.148, h: 0.215 };
 export const TABLE = { top: 0.7, depth: 0.7 };
 export const PITCH = 0.16;
-export const SHELF_Y = { L: [0.345, 0.07], W: (row: number) => 0.25 + (9 - row) * 0.3 };
+export const SHELF_Y = { L: [0.345, 0.07] };
+
+/** The back wall as built (photo of 9 December): four cabinets between thick end posts, a double board between two
+ *  cabinets, shelf boards every 37 cm. From the floor: the unused floor row, R5 (half) up to R1, then the big top shelf. */
+export const WALL3D = { x0: -3, x1: 3, post: 0.09, joint: 0.06, front: -2.62, back: -3, boards: [0.08, 0.41, 0.78, 1.16, 1.53, 1.9, 2.27], top: 2.82 };
+/** Inner width of one cabinet: 1.41 m, nine books of 14.8 cm with a little air. */
+export const CABINET = (WALL3D.x1 - WALL3D.x0 - 2 * WALL3D.post - (WALL.cabinets - 1) * WALL3D.joint) / WALL.cabinets;
+/** The inner left edge of a cabinet. */
+export const cabinetX = (c: number) => WALL3D.x0 + WALL3D.post + (c - 1) * (CABINET + WALL3D.joint);
+/** The board a wall row stands on. */
+export const wallShelf = (row: number) => WALL3D.boards[WALL.rows + 1 - row];
 
 /** Each table as its visitor sees it: where column 01 starts at the edge, which way columns run, which way is inside. */
 export const SIDES = {
@@ -29,7 +39,11 @@ function standing(foot: V3, right: V3, out: V3, thick: number, lean: number): Pl
 }
 
 export function place(s: Slot): Placement {
-  if (s.zone === 'W') return standing([-2.8 + (s.col - 0.5) * PITCH, SHELF_Y.W(s.row), -2.7], [1, 0, 0], [0, 0, 1], 0.04, 0.12);
+  if (s.zone === 'S') throw new Error(`${s.code} is a stock box, not a shelf`);
+  if (s.zone === 'W') {
+    const x = cabinetX(s.unit) + (wallPlace(s) - 0.5) * (CABINET / WALL.places);
+    return standing([x, wallShelf(s.row), -2.7], [1, 0, 0], [0, 0, 1], 0.04, 0.12);
+  }
   const side = SIDES[s.zone];
   if (s.level === 'L') {
     const n = s.zone === 'F' ? 28 : s.zone === 'N' ? 26 : 22;

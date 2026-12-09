@@ -35,7 +35,7 @@ async function start(username: string) {
   const person = (id: string, role: string) => ({ id, username: id, role, display_name: null, favorite_genre: null, welcomed_at: null });
   localStorage.setItem('rbf-demo', JSON.stringify({
     me: null, people: [person('sup', 'supervisor'), person('sel', 'seller')], marks: [], imports: [],
-    books: [book(1, 'الأول'), book(2, 'الثاني', { slot: 'W-R1-05', price: null, available: false, qty: 0 }), book(3, 'مخفي', { slot: null, listed: false })],
+    books: [book(1, 'الأول'), book(2, 'الثاني', { slot: 'W1-R1-05', price: null, available: false, qty: 0 }), book(3, 'مخفي', { slot: null, listed: false }), book(4, 'في الصندوق', { slot: 'S2-03' })],
     tasks: [{ id: 1, kind: 'note', body: 'ملاحظة', assigned_to: null, on_date: null }],
   }));
   const { App } = await import('./App');
@@ -70,6 +70,7 @@ for (const [who, name] of [['sup', 'a supervisor'], ['sel', 'a seller']] as cons
     await act(async () => theme().click()); expect(document.documentElement.dataset.theme).toBe('light');
     await type(0, 'الأول'); await settle(); expect(page()).toContain('النتائج: 1');
     for (const no of [1, 2]) { await act(async () => { location.hash = `#/book/${no}`; window.dispatchEvent(new Event('hashchange')); }); await settle(); expect(page()).toContain('وين تلقاه'); }
+    await act(async () => { location.hash = '#/book/4'; window.dispatchEvent(new Event('hashchange')); }); await settle(); expect(page()).toContain('صندوق المخزون 2');
     await act(async () => { location.hash = '#/'; window.dispatchEvent(new Event('hashchange')); }); await settle();
     await tap('3D Booth'); for (let i = 0; i < 100 && !document.querySelector('.booth3d'); i++) await settle(50); expect(document.querySelector('.booth3d')).toBeTruthy();
     if (who === 'sup') {
