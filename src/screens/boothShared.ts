@@ -10,7 +10,7 @@ export const booth = (): BoothScene => (scene ??= new BoothScene());
 
 /** Rebuilds the shelves only when something visible there changed, not on every refresh of the data. */
 export function shelve(books: Book[]): Promise<void> {
-  const now = books.map((b) => `${b.no}${b.slot}${b.available}${b.cover_url}${b.title}`).join('|');
+  const now = books.map((b) => `${b.no}${b.slot}${b.available}${b.finished}${b.cover_url}${b.title}`).join('|');
   if (now === built) return ready;
   built = now;
   // Titles and numbers are drawn on canvases, which do not wait for the font by themselves.

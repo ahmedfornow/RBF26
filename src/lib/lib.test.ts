@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import type { Book } from '../types';
-import { BOOK, place, type V3 } from './booth3d';
+import { BOOK, GROW, place, type V3 } from './booth3d';
 import { today } from './day';
 import { matchFile, reviewSheet } from './excel';
 import { buildIndex, search, similar } from './search';
@@ -53,29 +53,32 @@ test('slots', () => {
   expect(parseSlot('N-L3-01')).toBeNull();
   expect(parseSlot('W-R1-17')).toBeNull(); // the nine-row wall of the deck is gone
   expect(parseSlot('W2-R4-10')).toBeNull(); // nine books a shelf
-  expect(parseSlot('W2-R5-06')).toBeNull(); // the half row holds five
+  expect(parseSlot('W1-R5-06')).toBeNull(); // cabinet 1's half row holds five
+  expect(parseSlot('W2-R5-09')).not.toBeNull(); // the other cabinets' fifth row is full
+  expect(parseSlot('W2-R5-10')).toBeNull();
   expect(parseSlot('W5-R1-01')).toBeNull();
   expect(describeSlot(parseSlot('W2-R3-05')!)).toEqual({ place: 'الجدار الخلفي · الخزانة 2 من اليسار', row: 'الصف الثالث تحت الرف الكبير', col: 'الكتاب 5 من يسار الخزانة' });
   expect(describeSlot(parseSlot('W1-R5-02')!).col).toBe('الكتاب 2 من اليسار في نصف الصف');
   expect(neighbourCodes(parseSlot('W1-R1-09')!)).toEqual(['W1-R1-08']); // a cabinet ends at its side board
-  expect(neighbourCodes(parseSlot('W3-R5-05')!)).toEqual(['W3-R5-04']);
+  expect(neighbourCodes(parseSlot('W1-R5-05')!)).toEqual(['W1-R5-04']);
+  expect(neighbourCodes(parseSlot('W3-R5-05')!)).toEqual(['W3-R5-04', 'W3-R5-06']);
   expect(parseSlot('S2-07')).toMatchObject({ zone: 'S', unit: 2, col: 7 });
   expect(onShelf(parseSlot('S2-07'))).toBe(false);
   expect(neighbourCodes(parseSlot('S2-07')!)).toEqual([]);
 });
 
 test('3D: every slot has its own spot inside the booth, as the atlas draws it', () => {
-  const codes = Object.entries({ 'N-T': [3, 33], 'F-T': [3, 22], 'R-T': [3, 29], 'N-L': [2, 40], 'F-L': [2, 28], 'R-L': [2, 34] })
+  const codes = Object.entries({ 'N-T': [3, 33], 'F-T': [3, 22], 'R-T': [3, 29], 'N-L': [2, 36], 'F-L': [2, 28], 'R-L': [2, 30] })
     .flatMap(([k, [rows, cols]]) => Array.from({ length: rows * cols }, (_, i) => `${k}${Math.floor(i / cols) + 1}-${String((i % cols) + 1).padStart(2, '0')}`))
-    .concat([1, 2, 3, 4].flatMap((c) => [1, 2, 3, 4, 5].flatMap((r) => Array.from({ length: r === 5 ? 5 : 9 }, (_, i) => `W${c}-R${r}-0${i + 1}`))));
+    .concat([1, 2, 3, 4].flatMap((c) => [1, 2, 3, 4, 5].flatMap((r) => Array.from({ length: r === 5 && c === 1 ? 5 : 9 }, (_, i) => `W${c}-R${r}-0${i + 1}`))));
   expect(codes.every((c) => parseSlot(c))).toBe(true);
   const all = codes.map((c) => place(parseSlot(c)!));
   const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  const ledge = codes.map((c) => /-L|^[NR]-T/.test(c)); // ledges and the N/R tops overlap a little, as built
-  for (const [i, p] of all.entries()) {
+    for (const [i, p] of all.entries()) {
     expect(Math.abs(p.centre[0])).toBeLessThan(3);
-    expect(Math.abs(p.centre[2])).toBeLessThan(3);
-    for (const [j, q] of all.entries()) if (j > i) expect(dist(p.centre, q.centre)).toBeGreaterThan(ledge[i] && ledge[j] ? 0.1 : BOOK.w);
+    expect(p.centre[2]).toBeGreaterThan(-3);
+    expect(p.centre[2]).toBeLessThan(3 + GROW);
+    for (const [j, q] of all.entries()) if (j > i) expect(dist(p.centre, q.centre)).toBeGreaterThan(BOOK.w); // the booth is big enough that no two books overlap
   }
   const at = (c: string) => place(parseSlot(c)!).centre;
   expect(at('N-T1-01')[0]).toBeLessThan(at('N-T3-01')[0]); // T1 is nearest the visitor
@@ -86,7 +89,7 @@ test('3D: every slot has its own spot inside the booth, as the atlas draws it', 
   expect(at('W1-R1-01')[1]).toBeGreaterThan(at('W1-R5-01')[1]); // R1 is the top book row
   expect(at('W1-R5-01')[0] - BOOK.w / 2).toBeGreaterThan(-2.3); // cabinet 1's half row clears the left counter
   expect(at('W2-R1-01')[0] - at('W1-R1-09')[0]).toBeGreaterThan(at('W1-R1-02')[0] - at('W1-R1-01')[0] + 0.05); // the double board between cabinets
-  expect(at('W2-R5-03')[0]).toBeCloseTo(at('W2-R1-05')[0]); // a half row sits in the middle of its cabinet
+  expect(at('W2-R5-05')[0]).toBeCloseTo(at('W2-R1-05')[0]); // a full fifth row lines up with the rows above
 });
 
 test('the day ends at 02:00 in Riyadh', () => {

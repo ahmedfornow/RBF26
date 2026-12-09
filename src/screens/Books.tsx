@@ -49,12 +49,12 @@ function Row({ book, list }: { book: Book; list: Book[] }) {
   const slot = parseSlot(book.slot);
   return (
     <li>
-      <button className={book.available ? 'row' : 'row out'} onClick={() => open(book.no, list)}>
+      <button className={!book.available ? 'row out' : book.finished ? 'row done-row' : 'row'} onClick={() => open(book.no, list)}>
         <Cover book={book} width={128} />
         <span className="row-text">
           <strong>{book.title}</strong>
           <span className="by">{book.author ?? book.genre ?? ''}</span>
-          <span className="tagline"><No value={book.no} />{book.available ? <Price value={book.price} /> : <em className="gone">نفد من المخزون</em>}</span>
+          <span className="tagline"><No value={book.no} />{book.available ? <>{book.finished && <em className="done">منتهي</em>}<Price value={book.price} /></> : <em className="gone">نفد من المخزون</em>}</span>
         </span>
         <span className={`slot ${slot ? `z-${slot.zone}` : ''}`} dir="ltr">{book.slot ?? '—'}</span>
       </button>
@@ -219,6 +219,16 @@ export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
     setBusy(false);
   }
 
+  async function finish() {
+    setBusy(true);
+    try {
+      const done = !book!.finished;
+      onBook(await api.saveBook(no, { finished: done }));
+      flash(done ? 'تم التعليم: منتهي، مكانه فارغ على الطاولة' : 'رجع الكتاب على الطاولة');
+    } catch (e) { flash(say(e)); }
+    setBusy(false);
+  }
+
   if (editing) return <Editor api={api} book={book} books={books} onClose={() => setEditing(false)} onSaved={(b) => { onBook(b); setEditing(false); flash('تم حفظ التعديل'); }} />;
 
   return (
@@ -232,6 +242,7 @@ export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
         </span>}
       </div>
       {!book.available && <p className="sold" role="status"><b>نفد من المخزون</b>{like.length > 0 && <span>اقترح بديلاً من الكتب القريبة تحت.</span>}</p>}
+      {book.available && book.finished && <p className="sold finished" role="status"><b><i className="done-dot" />منتهي</b><span>نسخه على الطاولة خلصت ومكانه فارغ. اسأل المشرف عن نسخ من المستودع.</span></p>}
 
       <header className="hero">
         {book.cover_url && <img className="hero-back" src={coverUrl(book.cover_url, 128)} crossOrigin={coverCors(book.cover_url)} alt="" />}
@@ -255,6 +266,7 @@ export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
       {sup && (
         <div className="actions">
           <button className={book.available ? 'danger' : 'primary'} disabled={busy} onClick={toggle}>{book.available ? 'نفد من المخزون' : 'رجع متوفراً'}</button>
+          {book.available && book.finished !== undefined && <button className={book.finished ? 'primary' : 'secondary danger-line'} disabled={busy} onClick={finish} aria-pressed={!!book.finished}>{book.finished ? 'رجع على الطاولة' : 'منتهي'}</button>}
           <button className="secondary" onClick={() => setEditing(true)}>تعديل المعلومات</button>
           <button className="secondary" aria-expanded={swapping} onClick={() => setSwapping(!swapping)}>تبديل المكان</button>
         </div>

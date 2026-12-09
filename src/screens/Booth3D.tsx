@@ -75,7 +75,7 @@ export default function Booth3D({ books, focus, active }: { books: Book[]; focus
         <div className="b3-card">
           <Cover book={book} width={128} />
           <div className="b3-info">
-            <div className="tagline"><No value={book.no} />{book.available ? <Price value={book.price} /> : <em className="gone">نفد من المخزون</em>}</div>
+            <div className="tagline"><No value={book.no} />{book.available ? <>{book.finished && <em className="done">منتهي</em>}<Price value={book.price} /></> : <em className="gone">نفد من المخزون</em>}</div>
             <strong>{book.title}</strong>
             {slot ? <small>{describeSlot(slot).place} · {describeSlot(slot).row}</small> : <small>مكانه غير مسجّل</small>}
           </div>

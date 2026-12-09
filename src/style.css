@@ -256,3 +256,11 @@ details { margin-top: 8px; } summary { min-height: 36px; cursor: pointer; font-w
 @media (prefers-reduced-motion: reduce) { .pull.pulling .icon { animation: none; opacity: .5; } }
 .pull { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; color: #fff; } .pull .icon { width: 22px; height: 22px; } .pull:hover { background: rgb(255 255 255 / .12); }
 @media (max-width: 420px) { .bar .pull, .bar .theme { width: 36px; } .bar { padding-inline: 10px; } .bar button:not(.pull):not(.theme) { padding-inline: 6px; } }
+
+/* «منتهي»: the copies on the table ran out and the place stands empty. A red circle, like the sold-out mark. */
+.done { font-style: normal; color: var(--red-text); font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+.done::before, .done-dot { content: ''; display: inline-block; width: .8em; height: .8em; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--red-pale); }
+.done-dot { margin-inline-end: 6px; vertical-align: -1px; }
+.row.done-row .slot { outline: 3px solid var(--red); outline-offset: -3px; }
+.sold.finished b { display: inline-flex; align-items: center; }
+.danger-line { border-color: var(--red) !important; color: var(--red-text) !important; }

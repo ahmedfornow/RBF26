@@ -20,11 +20,15 @@ export const cabinetX = (c: number) => WALL3D.x0 + WALL3D.post + (c - 1) * (CABI
 /** The board a wall row stands on. */
 export const wallShelf = (row: number) => WALL3D.boards[WALL.rows + 1 - row];
 
+/** The model is deeper than the contractor's drawing: the tables as counted at the booth (9 December) hold 33 piles
+ *  a row on N and 29 on R, which only fit side by side on longer tables. Everything at the front moves out by this much. */
+export const GROW = 1.25;
+
 /** Each table as its visitor sees it: where column 01 starts at the edge, which way columns run, which way is inside. */
 export const SIDES = {
-  N: { edge: [-3, 0, -2.6] as V3, right: [0, 0, 1] as V3, inward: [1, 0, 0] as V3, length: 4.2 },
-  F: { edge: [-2.3, 0, 3] as V3, right: [1, 0, 0] as V3, inward: [0, 0, -1] as V3, length: 4.6 },
-  R: { edge: [3, 0, 2.28] as V3, right: [0, 0, -1] as V3, inward: [-1, 0, 0] as V3, length: 3.6 },
+  N: { edge: [-3, 0, -2.6] as V3, right: [0, 0, 1] as V3, inward: [1, 0, 0] as V3, length: 4.2 + GROW },
+  F: { edge: [-2.3, 0, 3 + GROW] as V3, right: [1, 0, 0] as V3, inward: [0, 0, -1] as V3, length: 4.6 },
+  R: { edge: [3, 0, 2.28 + GROW] as V3, right: [0, 0, -1] as V3, inward: [-1, 0, 0] as V3, length: 3.6 + GROW },
 };
 
 export const add = (...v: V3[]): V3 => v.reduce((a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], [0, 0, 0] as V3);
@@ -46,8 +50,7 @@ export function place(s: Slot): Placement {
   }
   const side = SIDES[s.zone];
   if (s.level === 'L') {
-    // As built the ledges hold more books than fit side by side (photos of 9 December): neighbours overlap a
-    // little, every other one a few millimetres further out so both covers show.
+    // Every other book a few millimetres further out, as on the photos of 9 December, so the row reads as two.
     const n = COLS[s.zone].L;
     const along = (s.col - 0.5) * (side.length / n);
     const foot = add(side.edge, mul(side.right, along), mul(side.inward, s.col % 2 ? 0.03 : 0.024), mul(Y, SHELF_Y.L[s.row - 1]));
@@ -55,9 +58,7 @@ export function place(s: Slot): Placement {
   }
   // Table top: five copies in one pile, cover up, its foot towards the visitor. F leaves 80 cm clear for signing.
   const thick = 0.08;
-  // N and R hold more piles than the model's tables are long (counted at the booth, 9 December), so they close up.
-  const pitch = Math.min(PITCH, (side.length - 0.04) / COLS[s.zone].T);
-  const along = s.zone === 'F' ? 0.07 + (s.col - 0.5) * PITCH + (s.col > 11 ? 0.94 : 0) : 0.02 + (s.col - 0.5) * pitch;
+  const along = s.zone === 'F' ? 0.07 + (s.col - 0.5) * PITCH + (s.col > 11 ? 0.94 : 0) : 0.02 + (s.col - 0.5) * PITCH;
   const depth = 0.0175 + BOOK.h / 2 + (s.row - 1) * (BOOK.h + 0.01);
   return {
     centre: add(side.edge, mul(side.right, along), mul(side.inward, depth), mul(Y, TABLE.top + thick)),

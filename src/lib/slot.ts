@@ -16,20 +16,23 @@ export const ZONES: Record<Zone, { name: string; from: string }> = {
 };
 
 /** Columns on each counter: on its top (T, three rows) and on the shelves below it (L, two rows). */
-export const COLS: Record<Counter, { T: number; L: number }> = { N: { T: 33, L: 40 }, F: { T: 22, L: 28 }, R: { T: 29, L: 34 } };
+export const COLS: Record<Counter, { T: number; L: number }> = { N: { T: 33, L: 36 }, F: { T: 22, L: 28 }, R: { T: 29, L: 30 } };
 
 /** The back wall as built: four cabinets, nine books a shelf, five rows under a big top shelf that holds no books.
- *  The fifth row is a half row of five books. The floor row is not used. */
+ *  The fifth row is full too, except in cabinet 1 (novels): the left counter stands in front of its left, so it holds
+ *  a half row of five books on the right. The floor row is not used. */
 export const WALL = {
   cabinets: 4, places: 9, rows: 5, half: 5,
-  /** Where each cabinet's half row starts, in places from its left: the left counter stands in front of cabinet 1's left. */
-  halfAt: [5, 3, 3, 3],
+  /** Where cabinet 1's half row starts, in places from its left. */
+  halfAt: 5,
   /** Each cabinet's subject, left to right, as signed on the big top shelf. Stock box N holds cabinet N's subject. */
   names: ['روايات وقصص', 'شعر ونصوص · سير ورحلات', 'فكر وثقافة', 'تطوير الذات · إدارة · تعليم'],
 };
-export const placesIn = (row: number) => (row === WALL.rows ? WALL.half : WALL.places);
+/** Cabinet 1's fifth row is the only half row. */
+export const isHalf = (row: number, unit: number) => row === WALL.rows && unit === 1;
+export const placesIn = (row: number, unit: number) => (isHalf(row, unit) ? WALL.half : WALL.places);
 /** The physical place on the shelf, 1-9, counting the empty places before a half row. */
-export const wallPlace = (s: Slot) => (s.row === WALL.rows ? WALL.halfAt[s.unit - 1] + s.col - 1 : s.col);
+export const wallPlace = (s: Slot) => (isHalf(s.row, s.unit) ? WALL.halfAt + s.col - 1 : s.col);
 
 const COUNTER = /^([NFR])-([TL])([1-3])-(\d\d)$/;
 const WALL_CODE = /^W([1-4])-R([1-5])-(\d\d)$/;
@@ -46,7 +49,7 @@ export function parseSlot(code: string | null | undefined): Slot | null {
   m = WALL_CODE.exec(code);
   if (m) {
     const unit = Number(m[1]), row = Number(m[2]), col = Number(m[3]);
-    return col < 1 || col > placesIn(row) ? null : { code, zone: 'W', level: 'R', row, col, unit };
+    return col < 1 || col > placesIn(row, unit) ? null : { code, zone: 'W', level: 'R', row, col, unit };
   }
   m = STOCK.exec(code);
   if (m) {
@@ -66,8 +69,8 @@ export function describeSlot(s: Slot): { place: string; row: string; col: string
   if (s.zone === 'S') return { place: 'ليس على الرفوف · صناديق المخزون', row: `الصندوق ${s.unit} · ${WALL.names[s.unit - 1]}`, col: `السطر ${s.col} في قائمة الصندوق` };
   if (s.zone === 'W') return {
     place: `الجدار الخلفي · الخزانة ${s.unit} من اليسار`,
-    row: `الصف ${NTH[s.row - 1]} تحت الرف الكبير` + (s.row === WALL.rows ? ' · نصف صف' : ''),
-    col: s.row === WALL.rows ? `الكتاب ${s.col} من اليسار في نصف الصف` : `الكتاب ${s.col} من يسار الخزانة`,
+    row: `الصف ${NTH[s.row - 1]} تحت الرف الكبير` + (isHalf(s.row, s.unit) ? ' · نصف صف' : ''),
+    col: isHalf(s.row, s.unit) ? `الكتاب ${s.col} من اليسار في نصف الصف` : `الكتاب ${s.col} من يسار الخزانة`,
   };
   const row = s.level === 'T' ? ['الصف الأقرب للزائر', 'الصف الأوسط', 'الصف الداخلي'][s.row - 1] : ['الرف العلوي', 'الرف السفلي'][s.row - 1];
   const surface = s.level === 'L' ? 'الواجهة تحت الطاولة · ' : 'فوق الطاولة · ';
@@ -79,7 +82,7 @@ const two = (n: number) => String(n).padStart(2, '0');
 /** Positions to the left and right on the same shelf. A wall cabinet ends at its own side boards. */
 export function neighbourCodes(s: Slot): string[] {
   if (s.zone === 'S') return [];
-  const last = s.zone === 'W' ? placesIn(s.row) : COLS[s.zone][s.level as 'T' | 'L'];
+  const last = s.zone === 'W' ? placesIn(s.row, s.unit) : COLS[s.zone][s.level as 'T' | 'L'];
   return [s.col - 1, s.col + 1].filter((c) => c >= 1 && c <= last)
     .map((c) => (s.zone === 'W' ? `W${s.unit}-R${s.row}-${two(c)}` : `${s.zone}-${s.level}${s.row}-${two(c)}`));
 }

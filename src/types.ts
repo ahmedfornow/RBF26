@@ -32,6 +32,9 @@ export interface Book {
   parcel?: string | null;
   /** False hides a book from sellers without losing anything about it. */
   listed?: boolean;
+  /** The copies on the table ran out, so its place stands empty (there may be more in the warehouse).
+   *  Absent until the database has had `3_finished.sql`. */
+  finished?: boolean | null;
   updated_at?: string;
 }
 

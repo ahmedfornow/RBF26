@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { BOOK, CABINET, SHELF_Y, SIDES, TABLE, WALL3D, add, cabinetX, mul, place, wallShelf, type Placement, type V3 } from '../lib/booth3d';
+import { BOOK, CABINET, GROW, SHELF_Y, SIDES, TABLE, WALL3D, add, cabinetX, mul, place, wallShelf, type Placement, type V3 } from '../lib/booth3d';
 import { coverCors, coverUrl, type CoverSize } from '../lib/cover';
 import { drawLogo } from '../lib/logo';
 import { isDark, onTheme } from '../lib/theme';
@@ -47,6 +47,12 @@ function paint(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
     c.fillStyle = 'rgb(255 255 255 / .6)'; c.fillRect(x, y, w, art);
     c.fillStyle = '#a93226'; c.fillRect(x, y + art * 0.38, w, art * 0.24);
     c.fillStyle = '#fff'; c.font = `700 ${w * 0.2}px ${FONT}`; c.fillText('نفد', x + w / 2, y + art / 2);
+  } else if (book.finished) {
+    // The place on the table is empty: a red circle, seen from across the booth.
+    c.fillStyle = 'rgb(255 255 255 / .5)'; c.fillRect(x, y, w, art);
+    c.fillStyle = '#a93226'; c.beginPath(); c.arc(x + w / 2, y + art / 2, w * 0.36, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = w * 0.035; c.beginPath(); c.arc(x + w / 2, y + art / 2, w * 0.3, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = '#fff'; c.font = `700 ${w * 0.15}px ${FONT}`; c.fillText('منتهي', x + w / 2, y + art / 2);
   }
   c.fillStyle = ZONE[zone]; c.fillRect(x, y + art, w, strip);
   c.fillStyle = '#fff'; c.font = `700 ${strip * 0.82}px ${FONT}`; c.fillText(String(book.no), x + w / 2, y + art + strip * 0.54);
@@ -318,12 +324,12 @@ export class BoothScene {
     const tall = this.camera.aspect < 0.9;
     this.slide(view !== 'all' && view !== 'top');
     const V: Record<View, { at: V3; from: V3; w: number; h: number; along?: V3 }> = {
-      all: { at: [0, 1.15, 0], from: [0.3, 0.55, 1], w: tall ? 8.2 : 6.9, h: 5 },
-      N: { at: [-2.65, 0.45, -0.5], from: [-1, 1, 0], w: 4.4, h: 1.9, along: SIDES.N.right },
-      F: { at: [0, 0.45, 2.65], from: [0, 1, 1], w: 4.9, h: 1.9, along: SIDES.F.right },
-      R: { at: [2.65, 0.45, 0.5], from: [1, 1, 0], w: 3.8, h: 1.9, along: SIDES.R.right },
+      all: { at: [0, 1.15, GROW / 2], from: [0.3, 0.55, 1], w: tall ? 8.2 + GROW : 6.9 + GROW, h: 5 + GROW / 2 },
+      N: { at: [-2.65, 0.45, -0.5 + GROW / 2], from: [-1, 1, 0], w: 4.4 + GROW, h: 1.9, along: SIDES.N.right },
+      F: { at: [0, 0.45, 2.65 + GROW], from: [0, 1, 1], w: 4.9, h: 1.9, along: SIDES.F.right },
+      R: { at: [2.65, 0.45, 0.5 + GROW / 2], from: [1, 1, 0], w: 3.8 + GROW, h: 1.9, along: SIDES.R.right },
       W: { at: [0, 1.55, -2.8], from: [0, 0.12, 1], w: 6.3, h: 3.1, along: [1, 0, 0] },
-      top: { at: [0, 0, 0], from: [0, 1, 0.001], w: 6.3, h: 6.3 },
+      top: { at: [0, 0, GROW / 2], from: [0, 1, 0.001], w: 6.3, h: 6.3 + GROW },
     };
     const v = from ? { ...V[view], from } : V[view], tan = Math.tan((this.camera.fov * Math.PI) / 360);
     const high = v.h / 2 / tan, wide = v.w / 2 / (tan * this.camera.aspect);
@@ -422,12 +428,12 @@ export class BoothScene {
     }
     const q = this.controls.target;
     const was = q.clone();
-    q.set(THREE.MathUtils.clamp(q.x, -3.4, 3.4), THREE.MathUtils.clamp(q.y, 0, 3.4), THREE.MathUtils.clamp(q.z, -3.2, 3.4));
+    q.set(THREE.MathUtils.clamp(q.x, -3.4, 3.4), THREE.MathUtils.clamp(q.y, 0, 3.4), THREE.MathUtils.clamp(q.z, -3.2, 3.4 + GROW));
     this.camera.position.add(q).sub(was); // stopping at the booth's edge must not turn the view
     this.controls.update();
     // The screen pillar would hide the wall's first columns when looking straight in.
     const c = this.camera.position;
-    this.pillar.visible = !(this.view === 'W' && c.z > 2 && Math.abs(c.x) < 2.5);
+    this.pillar.visible = !(this.view === 'W' && c.z > 2 + GROW && Math.abs(c.x) < 2.5);
     this.placePin();
     this.renderer.render(this.scene, this.camera);
     if (this.tween || performance.now() < this.bounce) this.ask();
@@ -529,12 +535,13 @@ export class BoothScene {
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), this.ground);
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.06;
     this.scene.add(ground);
-    box(-3.06, 3.06, -0.05, 0, -3.06, 3.06, base);
-    box(-2.3, 2.3, 0, 0.012, -2.65, 2.3, mat('#c49d6d'));
-    box(-1.3, 1.4, 0.012, 0.022, -1, 1.25, mat('#cfc9bd'));
-    box(-0.8, 0.95, 0.02, 0.4, -0.85, -0.25, white); box(-0.8, 0.95, 0.4, 0.72, -0.85, -0.68, white);
-    box(-1.1, -0.5, 0.02, 0.42, 0.2, 0.95, white); box(0.65, 1.25, 0.02, 0.42, 0.2, 0.95, white);
-    box(-0.25, 0.37, 0.02, 0.3, 0.3, 0.8, mat('#b8c4c2'));
+    box(-3.06, 3.06, -0.05, 0, -3.06, 3.06 + GROW, base);
+    box(-2.3, 2.3, 0, 0.012, -2.65, 2.3 + GROW, mat('#c49d6d'));
+    const mid = new THREE.Group(); mid.position.z = GROW / 2; this.scene.add(mid); // the seats stay in the middle
+    box(-1.3, 1.4, 0.012, 0.022, -1, 1.25, mat('#cfc9bd'), mid);
+    box(-0.8, 0.95, 0.02, 0.4, -0.85, -0.25, white, mid); box(-0.8, 0.95, 0.4, 0.72, -0.85, -0.68, white, mid);
+    box(-1.1, -0.5, 0.02, 0.42, 0.2, 0.95, white, mid); box(0.65, 1.25, 0.02, 0.42, 0.2, 0.95, white, mid);
+    box(-0.25, 0.37, 0.02, 0.3, 0.3, 0.8, mat('#b8c4c2'), mid);
 
     // Back wall as built: four cabinets between thick end posts, a double board with a thin gap between two cabinets,
     // five book rows. The big top shelf carries each cabinet's subject instead of books; the floor row stays empty.
@@ -591,13 +598,13 @@ export class BoothScene {
       }, [2.3, TABLE.top + 0.003, -0.35], [-Math.PI / 2, 0, 0], g, false);
     }
     // Corner, service counter, screen pillar
-    box(2.3, 3, 0, TABLE.top, 2.3, 3, dark);
-    sign(0.6, 0.42, 300, (c, W, H) => { c.fillStyle = '#fff'; c.font = `700 ${H * 0.3}px ${FONT}`; c.fillText('نؤمن', W / 2, H * 0.3); c.fillText('بالكلمة', W / 2, H * 0.7); }, [2.65, 0.38, 3.002], [0, 0, 0]);
+    box(2.3, 3, 0, TABLE.top, 2.3 + GROW, 3 + GROW, dark);
+    sign(0.6, 0.42, 300, (c, W, H) => { c.fillStyle = '#fff'; c.font = `700 ${H * 0.3}px ${FONT}`; c.fillText('نؤمن', W / 2, H * 0.3); c.fillText('بالكلمة', W / 2, H * 0.7); }, [2.65, 0.38, 3.002 + GROW], [0, 0, 0]);
     box(2.3, 3, 0, 0.95, -2, -1.4, dark);
     sign(0.6, 0.2, 300, label('خدمة', '#fff'), [2.65, 0.953, -1.7], [-Math.PI / 2, 0, 0]);
-    box(-3, -2.3, 0, 2.9, 2.02, 3, teal, this.pillar);
-    box(-3, -2.3, 0, TABLE.top, 1.6, 2.02, dark);
-    for (const [at, turn, w] of [[[-2.65, 1.85, 3.004], [0, 0, 0], 0.6], [[-3.004, 1.85, 2.51], [0, -Math.PI / 2, 0], 0.8]] as [V3, V3, number][]) {
+    box(-3, -2.3, 0, 2.9, 2.02 + GROW, 3 + GROW, teal, this.pillar);
+    box(-3, -2.3, 0, TABLE.top, 1.6 + GROW, 2.02 + GROW, dark);
+    for (const [at, turn, w] of [[[-2.65, 1.85, 3.004 + GROW], [0, 0, 0], 0.6], [[-3.004, 1.85, 2.51 + GROW], [0, -Math.PI / 2, 0], 0.8]] as [V3, V3, number][]) {
       sign(w, 1.7, 250, (c, W, H) => {
         c.fillStyle = '#10282c'; c.fillRect(0, H * 0.22, W, H * 0.78);
         drawLogo(c, 'full', W / 2, H * 0.1, W * 0.8);

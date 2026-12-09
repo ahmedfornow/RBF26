@@ -1,4 +1,4 @@
-import { COLS, WALL, wallPlace, type Slot, type Zone } from '../lib/slot';
+import { COLS, WALL, isHalf, wallPlace, type Slot, type Zone } from '../lib/slot';
 
 /** Plan of booth A60 drawn as in the atlas: wall at the top, visitors' aisle at the bottom. */
 const T = 66; // table depth
@@ -105,9 +105,9 @@ function WallView({ slot }: { slot: Slot }) {
               <rect className="fixed" x={x(c)} y={3} width={cw} height={head - 7} rx={3} />
               <text className="fixed-t cab" x={x(c) + cw / 2} y={head / 2 + 4}>{c}</text>
               {Array.from({ length: WALL.rows }, (_, j) => {
-                const r = j + 1, half = r === WALL.rows;
+                const r = j + 1, half = isHalf(r, c);
                 return <rect key={r} className={mine && r === slot.row ? 'zone z-W on' : 'zone'}
-                  x={half ? x(c, WALL.halfAt[i]) : x(c)} y={y(r) + 3} width={half ? pw * WALL.half : cw} height={h - 5} />;
+                  x={half ? x(c, WALL.halfAt) : x(c)} y={y(r) + 3} width={half ? pw * WALL.half : cw} height={h - 5} />;
               })}
               <rect className="unused" x={x(c)} y={y(WALL.rows + 1) + 3} width={cw} height={foot} />
             </g>

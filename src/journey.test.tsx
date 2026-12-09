@@ -13,7 +13,7 @@ Object.defineProperty(document, 'fonts', { value: { load: async () => [] } });
 
 const book = (no: number, title: string, more: Partial<Book> = {}): Book => ({
   no, title, author: 'كاتب', genre: 'روايات وقصص', kind: null, price: 30, available: true, qty: 2, slot: 'N-T1-01', description: 'وصف', cover_url: null,
-  isbn: null, pages: null, year: null, publisher: null, tk: null, carton: '1', warehouse_qty: null, parcel: null, listed: true, ...more,
+  isbn: null, pages: null, year: null, publisher: null, tk: null, carton: '1', warehouse_qty: null, parcel: null, listed: true, finished: false, ...more,
 });
 let stop = () => {};
 const errors: unknown[] = [];
@@ -122,4 +122,13 @@ test('anyone can pull the latest data from the top bar', async () => {
   await pull(); await settle();
   expect(errors).toEqual([]);
   expect(page()).toMatch(/تم التحديث/);
+});
+
+test('a supervisor marks a book «منتهي» and back', async () => {
+  await start('sup'); await tap('لاحقاً');
+  await act(async () => { location.hash = '#/book/1'; window.dispatchEvent(new Event('hashchange')); }); await settle();
+  await tap('منتهي'); expect(page()).toContain('مكانه فارغ على الطاولة');
+  expect(document.querySelector('.sold.finished')).not.toBeNull();
+  await tap('رجع على الطاولة'); expect(document.querySelector('.sold.finished')).toBeNull();
+  expect(errors).toEqual([]);
 });

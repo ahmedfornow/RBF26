@@ -35,6 +35,8 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/1_schema.sql', 'utf8'));
   await db.exec(readFileSync('supabase/2_packing_list.sql', 'utf8'));
   await db.exec(readFileSync('supabase/2_packing_list.sql', 'utf8')); // running it twice is harmless
+  await db.exec(readFileSync('supabase/3_finished.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/3_finished.sql', 'utf8'));
   await db.exec(`
     insert into auth.users (id) values ('${SUP}'), ('${BR1}'), ('${BR2}'), ('${STRANGER}');
     insert into profiles (id, username, role) values
@@ -99,4 +101,13 @@ test('a note reaches only the person it is for, and each person ticks their own'
   await expect(as(BR2, `insert into task_marks (task_id, user_id, work_date) values (1, $1, '2026-12-11')`, [BR1])).rejects.toThrow();
   expect(await as(BR2, `select * from task_marks`)).toEqual([]);
   expect(await as(SUP, `select * from task_marks`)).toHaveLength(2);
+});
+
+test('«منتهي» is off for every book until a supervisor sets it; sellers cannot', async () => {
+  await as(SUP, `select apply_import('f.xlsx', $1)`, [JSON.stringify([{ no: 9, patch: { title: 'ط' } }])]);
+  expect(await as(SUP, `select coalesce(finished, false) as finished from books where no = 9`)).toEqual([{ finished: false }]);
+  await as(BR1, `update books set finished = true where no = 9`);
+  expect(await as(SUP, `select coalesce(finished, false) as finished from books where no = 9`)).toEqual([{ finished: false }]);
+  await as(SUP, `update books set finished = true where no = 9`);
+  expect(await as(BR1, `select finished from books where no = 9`)).toEqual([{ finished: true }]);
 });

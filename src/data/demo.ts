@@ -13,14 +13,14 @@ export async function demoApi(): Promise<Api> {
     me: null,
     people: [...Array.from({ length: 5 }, (_, i) => person(`demo-sup${i + 1}`, 'supervisor')),
       ...Array.from({ length: 15 }, (_, i) => person(`demo${i + 1}`, 'seller'))],
-    books: (((await files['/demo/books.json']?.()) ?? []) as Book[]).map((b) => ({ carton: null, warehouse_qty: null, parcel: null, listed: true, ...b })),
+    books: (((await files['/demo/books.json']?.()) ?? []) as Book[]).map((b) => ({ carton: null, warehouse_qty: null, parcel: null, listed: true, finished: false, ...b })),
     tasks: [], marks: [], imports: [],
   };
   const keep = () => localStorage.setItem('rbf-demo', JSON.stringify(s));
   const me = () => s.people.find((p) => p.id === s.me)!;
   const put = ({ no, patch }: Change): Book => {
     const i = s.books.findIndex((b) => b.no === no);
-    const base = i >= 0 ? s.books[i] : ({ no, author: null, genre: null, kind: null, price: null, available: true, qty: null, slot: null, description: null, cover_url: null, isbn: null, pages: null, year: null, publisher: null, tk: null, carton: null, warehouse_qty: null, parcel: null, listed: true } as unknown as Book);
+    const base = i >= 0 ? s.books[i] : ({ no, author: null, genre: null, kind: null, price: null, available: true, qty: null, slot: null, description: null, cover_url: null, isbn: null, pages: null, year: null, publisher: null, tk: null, carton: null, warehouse_qty: null, parcel: null, listed: true, finished: false } as unknown as Book);
     const next = { ...base, ...patch, updated_at: new Date().toISOString() };
     if (i >= 0) s.books[i] = next; else s.books.push(next);
     return next;
