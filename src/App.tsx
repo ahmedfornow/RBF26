@@ -70,6 +70,7 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
   const [loaded, setLoaded] = useState(false);
   const [net, setNet] = useState<'' | 'offline' | 'weak'>('');
   const [stale, setStale] = useState(false);
+  const [pulling, setPulling] = useState(false);
   const lost = useCallback(() => setNet(navigator.onLine ? 'weak' : 'offline'), []);
   const [day, setDay] = useState<Day | null>(null);
   const [toast, setToast] = useState('');
@@ -92,6 +93,20 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
     return b;
   }, [api, keep]);
   const reloadDay = useCallback(async () => setDay(await loadDay(api)), [api]);
+
+  /** The button in the top bar: a newer site loads the whole page again; otherwise every book, place and note now. */
+  const pull = useCallback(async () => {
+    setPulling(true);
+    try {
+      if (await outdated()) { location.reload(); return; }
+      const before = new Map(latest.current.map((b) => [b.no, JSON.stringify(b)]));
+      const after = await refresh();
+      setDay(await loadDay(api));
+      const n = after.filter((b) => before.get(b.no) !== JSON.stringify(b)).length + [...before.keys()].filter((no) => !after.some((b) => b.no === no)).length;
+      flash(n ? `تم التحديث: تغيّر ${n} ${n === 1 || n > 10 ? 'كتاب' : 'كتب'} منذ آخر مرة` : 'تم التحديث: عندك آخر البيانات');
+    } catch (e) { if (!(e instanceof Ended)) flash(say(e)); }
+    setPulling(false);
+  }, [api, refresh, flash]);
 
   const onBook = useCallback((b: Book) => {
     const rest = latest.current.filter((x) => x.no !== b.no);
@@ -183,6 +198,7 @@ function Home({ api, me, setMe }: { api: Api; me: Profile; setMe: (p: Profile | 
     <div className={tab === 'booth' && !bookNo ? 'app full' : tab === 'update' && !bookNo ? 'app wider' : tab === 'search' && !bookNo ? 'app home' : 'app'}>
       <header className="bar">
         <span className="brand"><Logo /><b dir="ltr">A60</b></span>
+        <button type="button" className={pulling ? 'pull pulling' : 'pull'} aria-label="تحديث البيانات" title="تحديث البيانات" disabled={pulling} onClick={pull}><Icon name="reload" /></button>
         <ThemeButton />
         <button className="me" onClick={() => setProfile(true)}>{me.display_name}</button>
         <button onClick={leave}>خروج</button>

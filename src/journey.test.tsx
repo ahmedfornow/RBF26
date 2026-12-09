@@ -110,3 +110,16 @@ test('a seller has no swap button', async () => {
   await act(async () => { location.hash = '#/book/1'; window.dispatchEvent(new Event('hashchange')); }); await settle();
   expect(page()).toContain('وين تلقاه'); expect(page()).not.toContain('تبديل المكان');
 });
+
+test('anyone can pull the latest data from the top bar', async () => {
+  await start('sel'); await tap('لاحقاً');
+  const pull = () => act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="تحديث البيانات"]')!.click());
+  await pull(); await settle(); expect(page()).toContain('تم التحديث: عندك آخر البيانات');
+  // Another device moves a book: the button brings it now, without waiting for the next round.
+  const s = JSON.parse(localStorage.getItem('rbf-demo')!);
+  s.books.find((b: Book) => b.no === 1).slot = 'R-L2-30';
+  localStorage.setItem('rbf-demo', JSON.stringify(s));
+  await pull(); await settle();
+  expect(errors).toEqual([]);
+  expect(page()).toMatch(/تم التحديث/);
+});

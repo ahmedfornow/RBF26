@@ -250,3 +250,9 @@ details { margin-top: 8px; } summary { min-height: 36px; cursor: pointer; font-w
 .swap-plan { display: grid; gap: 10px; padding-inline-start: 20px; }
 .swap-plan li span { display: block; font-size: .92em; opacity: .85; }
 .swap-plan .code { font-weight: 700; margin-inline-start: 4px; }
+/* The refresh button in the top bar turns while it works. */
+.pull.pulling .icon { animation: pull-spin .8s linear infinite; }
+@keyframes pull-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pull.pulling .icon { animation: none; opacity: .5; } }
+.pull { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; color: #fff; } .pull .icon { width: 22px; height: 22px; } .pull:hover { background: rgb(255 255 255 / .12); }
+@media (max-width: 420px) { .bar .pull, .bar .theme { width: 36px; } .bar { padding-inline: 10px; } .bar button:not(.pull):not(.theme) { padding-inline: 6px; } }
