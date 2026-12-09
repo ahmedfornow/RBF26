@@ -65,13 +65,13 @@ test('slots', () => {
 });
 
 test('3D: every slot has its own spot inside the booth, as the atlas draws it', () => {
-  const codes = Object.entries({ 'N-T': [3, 26], 'F-T': [3, 22], 'R-T': [3, 22], 'N-L': [2, 40], 'F-L': [2, 28], 'R-L': [2, 34] })
+  const codes = Object.entries({ 'N-T': [3, 33], 'F-T': [3, 22], 'R-T': [3, 29], 'N-L': [2, 40], 'F-L': [2, 28], 'R-L': [2, 34] })
     .flatMap(([k, [rows, cols]]) => Array.from({ length: rows * cols }, (_, i) => `${k}${Math.floor(i / cols) + 1}-${String((i % cols) + 1).padStart(2, '0')}`))
     .concat([1, 2, 3, 4].flatMap((c) => [1, 2, 3, 4, 5].flatMap((r) => Array.from({ length: r === 5 ? 5 : 9 }, (_, i) => `W${c}-R${r}-0${i + 1}`))));
   expect(codes.every((c) => parseSlot(c))).toBe(true);
   const all = codes.map((c) => place(parseSlot(c)!));
   const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-  const ledge = codes.map((c) => /-L/.test(c));
+  const ledge = codes.map((c) => /-L|^[NR]-T/.test(c)); // ledges and the N/R tops overlap a little, as built
   for (const [i, p] of all.entries()) {
     expect(Math.abs(p.centre[0])).toBeLessThan(3);
     expect(Math.abs(p.centre[2])).toBeLessThan(3);

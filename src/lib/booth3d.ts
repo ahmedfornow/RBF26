@@ -55,7 +55,9 @@ export function place(s: Slot): Placement {
   }
   // Table top: five copies in one pile, cover up, its foot towards the visitor. F leaves 80 cm clear for signing.
   const thick = 0.08;
-  const along = s.zone === 'F' ? 0.07 + (s.col - 0.5) * PITCH + (s.col > 11 ? 0.94 : 0) : 0.02 + (s.col - 0.5) * PITCH;
+  // N and R hold more piles than the model's tables are long (counted at the booth, 9 December), so they close up.
+  const pitch = Math.min(PITCH, (side.length - 0.04) / COLS[s.zone].T);
+  const along = s.zone === 'F' ? 0.07 + (s.col - 0.5) * PITCH + (s.col > 11 ? 0.94 : 0) : 0.02 + (s.col - 0.5) * pitch;
   const depth = 0.0175 + BOOK.h / 2 + (s.row - 1) * (BOOK.h + 0.01);
   return {
     centre: add(side.edge, mul(side.right, along), mul(side.inward, depth), mul(Y, TABLE.top + thick)),
