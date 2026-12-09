@@ -1,4 +1,4 @@
-import { WALL, wallPlace, type Slot } from './slot';
+import { COLS, WALL, wallPlace, type Slot } from './slot';
 
 /** Booth A60 to scale, in metres. x: left to right seen from the aisle. y: up. z: towards the aisle. The centre of the floor is 0,0,0.
  *  Sizes come from the atlas (slots, shelves, 14.8 x 21.5 cm books) and the contractor's drawing (walls, counters). */
@@ -46,9 +46,11 @@ export function place(s: Slot): Placement {
   }
   const side = SIDES[s.zone];
   if (s.level === 'L') {
-    const n = s.zone === 'F' ? 28 : s.zone === 'N' ? 26 : 22;
+    // As built the ledges hold more books than fit side by side (photos of 9 December): neighbours overlap a
+    // little, every other one a few millimetres further out so both covers show.
+    const n = COLS[s.zone].L;
     const along = (s.col - 0.5) * (side.length / n);
-    const foot = add(side.edge, mul(side.right, along), mul(side.inward, 0.03), mul(Y, SHELF_Y.L[s.row - 1]));
+    const foot = add(side.edge, mul(side.right, along), mul(side.inward, s.col % 2 ? 0.03 : 0.024), mul(Y, SHELF_Y.L[s.row - 1]));
     return standing(foot, side.right, mul(side.inward, -1), 0.03, 0.16);
   }
   // Table top: five copies in one pile, cover up, its foot towards the visitor. F leaves 80 cm clear for signing.
