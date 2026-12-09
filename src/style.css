@@ -238,3 +238,15 @@ details { margin-top: 8px; } summary { min-height: 36px; cursor: pointer; font-w
 @media (min-width: 820px) { .manage li { grid-template-columns: 52px 1fr 480px; align-items: center; } .m-edit { grid-column: auto; grid-template-columns: 100px 100px 100px 1fr; } .m-edit .secondary { grid-column: auto; } }
 @media (min-width: 560px) { .steps { grid-template-columns: 1fr 1fr; } }
 @media (prefers-reduced-motion: reduce) { .pin .halo, .book, .tome-in { animation: none; } }
+
+/* Swap two books' places (supervisors, on a book's page). */
+.swap { border: 1px solid var(--field-line); border-radius: 14px; padding: 14px 16px; margin: 12px 0; }
+.swap h2 { margin-top: 0; }
+.swap label { display: grid; gap: 6px; }
+.swap-list { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
+.swap-list button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: start; padding: 6px; border-radius: 10px; border: 1px solid var(--field-line); background: none; color: inherit; font: inherit; cursor: pointer; }
+.swap-list img, .swap-list .cover { width: 40px; flex: none; }
+.swap-list strong { display: block; }
+.swap-plan { display: grid; gap: 10px; padding-inline-start: 20px; }
+.swap-plan li span { display: block; font-size: .92em; opacity: .85; }
+.swap-plan .code { font-weight: 700; margin-inline-start: 4px; }

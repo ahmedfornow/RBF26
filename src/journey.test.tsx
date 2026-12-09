@@ -85,3 +85,28 @@ for (const [who, name] of [['sup', 'a supervisor'], ['sel', 'a seller']] as cons
     expect(errors).toEqual([]);
   });
 }
+
+test('a supervisor swaps two books\' places, and can undo it', async () => {
+  await start('sup'); await tap('لاحقاً');
+  const go = async (h: string) => { await act(async () => { location.hash = h; window.dispatchEvent(new Event('hashchange')); }); await settle(); };
+  await go('#/book/1');
+  await tap('تبديل المكان'); expect(page()).toContain('تبديل المكان مع كتاب ثاني');
+  await type([...document.querySelectorAll('input')].indexOf(document.querySelector('.swap input')!), 'S2-03'); await settle();
+  await act(async () => document.querySelector<HTMLButtonElement>('.swap-list button')!.click()); await settle(); // the one match: book 4 in stock box 2
+  expect(document.querySelector('.swap-plan')?.textContent).toMatch(/S2-03[^]*N-T1-01/);
+  await tap('بدّل المكانين'); expect(page()).toContain('تم التبديل');
+  expect(document.querySelector('.slot.big')?.textContent).toBe('S2-03');
+  await go('#/book/4'); expect(document.querySelector('.slot.big')?.textContent).toBe('N-T1-01');
+  await go('#/');
+  window.confirm = () => true;
+  await tap('الإدارة'); await tap('ملف Excel'); expect(page()).toContain('تبديل مكان: 1 (N-T1-01) ↔ 4 (S2-03)');
+  await tap('تراجع'); expect(page()).toContain('تم التراجع');
+  await go('#/book/1'); expect(document.querySelector('.slot.big')?.textContent).toBe('N-T1-01');
+  expect(errors).toEqual([]);
+});
+
+test('a seller has no swap button', async () => {
+  await start('sel'); await tap('لاحقاً');
+  await act(async () => { location.hash = '#/book/1'; window.dispatchEvent(new Event('hashchange')); }); await settle();
+  expect(page()).toContain('وين تلقاه'); expect(page()).not.toContain('تبديل المكان');
+});

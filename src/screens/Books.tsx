@@ -8,6 +8,7 @@ import { GENRES, type Book, type Profile } from '../types';
 import { BoothMap, ShelfView } from './BoothMap';
 import { Editor } from './Editor';
 import { Guard } from './Guard';
+import { Swap } from './Swap';
 import type { Step } from './WhereLive';
 
 const WhereLive = lazy(() => import('./WhereLive'));
@@ -182,6 +183,7 @@ export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [more, setMore] = useState(false);
+  const [swapping, setSwapping] = useState(false);
   const zoom = useRef<HTMLDialogElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const book = books.find((b) => b.no === no);
@@ -254,8 +256,10 @@ export function BookScreen({ no, books, me, api, onBook, flash, show3d }: {
         <div className="actions">
           <button className={book.available ? 'danger' : 'primary'} disabled={busy} onClick={toggle}>{book.available ? 'نفد من المخزون' : 'رجع متوفراً'}</button>
           <button className="secondary" onClick={() => setEditing(true)}>تعديل المعلومات</button>
+          <button className="secondary" aria-expanded={swapping} onClick={() => setSwapping(!swapping)}>تبديل المكان</button>
         </div>
       )}
+      {sup && swapping && <Swap api={api} book={book} books={books} onBook={onBook} flash={flash} onClose={() => setSwapping(false)} />}
 
       {slot?.zone === 'S' ? <Stock slot={slot} gone={!book.available} /> : slot ? <Where book={book} slot={slot} books={books} show3d={show3d} /> : <p className="where none">{book.available ? 'مكان الكتاب غير مسجّل. اسأل المشرف.' : 'الكتاب نفد وليس له مكان في الجناح.'}</p>}
 
