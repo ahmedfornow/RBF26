@@ -68,7 +68,7 @@ test('slots', () => {
 });
 
 test('3D: every slot has its own spot inside the booth, as the atlas draws it', () => {
-  const codes = Object.entries({ 'N-T': [3, 33], 'F-T': [3, 22], 'R-T': [3, 29], 'N-L': [2, 36], 'F-L': [2, 28], 'R-L': [2, 30] })
+  const codes = Object.entries({ 'N-T': [3, 33], 'F-T': [3, 22], 'R-T': [3, 29], 'N-L': [2, 36], 'F-L': [2, 30], 'R-L': [2, 30] })
     .flatMap(([k, [rows, cols]]) => Array.from({ length: rows * cols }, (_, i) => `${k}${Math.floor(i / cols) + 1}-${String((i % cols) + 1).padStart(2, '0')}`))
     .concat([1, 2, 3, 4].flatMap((c) => [1, 2, 3, 4, 5].flatMap((r) => Array.from({ length: r === 5 && c === 1 ? 5 : 9 }, (_, i) => `W${c}-R${r}-0${i + 1}`))));
   expect(codes.every((c) => parseSlot(c))).toBe(true);

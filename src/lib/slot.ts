@@ -16,7 +16,7 @@ export const ZONES: Record<Zone, { name: string; from: string }> = {
 };
 
 /** Columns on each counter: on its top (T, three rows) and on the shelves below it (L, two rows). */
-export const COLS: Record<Counter, { T: number; L: number }> = { N: { T: 33, L: 36 }, F: { T: 22, L: 28 }, R: { T: 29, L: 30 } };
+export const COLS: Record<Counter, { T: number; L: number }> = { N: { T: 33, L: 36 }, F: { T: 22, L: 30 }, R: { T: 29, L: 30 } };
 
 /** The back wall as built: four cabinets, nine books a shelf, five rows under a big top shelf that holds no books.
  *  The fifth row is full too, except in cabinet 1 (novels): the left counter stands in front of its left, so it holds
